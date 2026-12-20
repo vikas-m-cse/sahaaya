@@ -193,20 +193,20 @@ document.addEventListener("DOMContentLoaded", async () => {
       const visualClass = opp.category === "music" ? "moment-music" : opp.category === "creative" ? "moment-creative" : opp.category === "outdoors" ? "moment-outdoors" : opp.category === "assistive" ? "moment-tech" : "moment-talk";
       card.className = "portal-card moment-card";
       card.innerHTML = `
-        <div class="moment-visual ${visualClass}">
+        <div class="moment-visual ${SahaayaUI.escapeHtml(visualClass)}">
           <div class="moment-visual-top">
             <span class="moment-category">${SahaayaUI.getCategoryBadge(opp.category)}</span>
           </div>
           <span class="moment-visual-label">A MOMENT WORTH SHOWING UP FOR</span>
         </div>
         <div class="moment-body">
-          <div class="moment-home">⌂ ${home.name} <span>· ${home.area}</span></div>
-          <h3>${opp.title}</h3>
-          <p>${opp.description}</p>
+          <div class="moment-home">⌂ ${SahaayaUI.escapeHtml(home.name)} <span>· ${SahaayaUI.escapeHtml(home.area)}</span></div>
+          <h3>${SahaayaUI.escapeHtml(opp.title)}</h3>
+          <p>${SahaayaUI.escapeHtml(opp.description)}</p>
           <div class="moment-details">
-            <span>◷ ${opp.date}</span>
-            <span>⏱ ${opp.duration_hours} hrs</span>
-            <span>⌖ ${home.area}</span>
+            <span>◷ ${SahaayaUI.escapeHtml(opp.date)}</span>
+            <span>⏱ ${SahaayaUI.escapeHtml(opp.duration_hours)} hrs</span>
+            <span>⌖ ${SahaayaUI.escapeHtml(home.area)}</span>
           </div>
         </div>
         <div class="moment-footer">
@@ -214,11 +214,11 @@ document.addEventListener("DOMContentLoaded", async () => {
           ${
             applied
               ? (applied.status === "approved"
-                ? `<button class="btn-secondary btn-sm view-schedule-btn" data-opp-id="${opp.id}">View schedule & directions ↗</button>`
+                ? `<button class="btn-secondary btn-sm view-schedule-btn" data-opp-id="${SahaayaUI.escapeHtml(opp.id)}">View schedule & directions ↗</button>`
                 : `<span class="badge badge-warning">Application in Review</span>`)
               : match.eligible
-                ? `<button class="btn-primary apply-btn" data-opp-id="${opp.id}">I can show up <span>↗</span></button>`
-                : `<span class="badge badge-warning" title="${(match.hardStops || []).join(" ")}">Cannot apply · ${(match.hardStops && match.hardStops[0]) || "Safety requirement"}</span>`
+                ? `<button class="btn-primary apply-btn" data-opp-id="${SahaayaUI.escapeHtml(opp.id)}">I can show up <span>↗</span></button>`
+                : `<span class="badge badge-warning" title="${SahaayaUI.escapeHtml((match.hardStops || []).join(" "))}">Cannot apply · ${SahaayaUI.escapeHtml((match.hardStops && match.hardStops[0]) || "Safety requirement")}</span>`
           }
         </div>
       `;
@@ -273,10 +273,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       subtitle: `Requirement posted by ${home.name}`,
       bodyHtml: `
         <div style="background: #f7faf7; border: 1px solid #d5e6d8; border-radius: 14px; padding: 16px; margin-bottom: 20px;">
-          <h4 style="margin: 0 0 6px; font-size: 16px; color: #174e43;">${opp.title}</h4>
+          <h4 style="margin: 0 0 6px; font-size: 16px; color: #174e43;">${SahaayaUI.escapeHtml(opp.title)}</h4>
           <p style="margin: 0; font-size: 13px; color: #52635f;">
-            <strong>When:</strong> ${opp.date} (${opp.time_start} – ${opp.time_end})<br>
-            <strong>Where:</strong> ${home.name}, ${home.address || "Bengaluru"}
+            <strong>When:</strong> ${SahaayaUI.escapeHtml(opp.date)} (${SahaayaUI.escapeHtml(opp.time_start)} – ${SahaayaUI.escapeHtml(opp.time_end)})<br>
+            <strong>Where:</strong> ${SahaayaUI.escapeHtml(home.name)}, ${SahaayaUI.escapeHtml(home.address || "Bengaluru")}
           </p>
         </div>
         <div class="form-group">
@@ -377,24 +377,24 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div class="schedule-card-top">
           <div class="schedule-date-block">
             <span>YOUR NEXT MOMENT</span>
-            <strong>${opp?.date || "Upcoming"}</strong>
+            <strong>${SahaayaUI.escapeHtml(opp?.date || "Upcoming")}</strong>
           </div>
           <span class="schedule-status">✓ CONFIRMED</span>
         </div>
         <div class="schedule-card-main">
-          <div class="schedule-time">${opp?.time_start || "Time TBC"} <span>— ${opp?.time_end || ""}</span></div>
-          <h3>${opp?.title || "Community Activity"}</h3>
-          <div class="schedule-home"><span>⌂</span><strong>${home.name}</strong><span class="schedule-dot">·</span><span>${home.address}</span></div>
+          <div class="schedule-time">${SahaayaUI.escapeHtml(opp?.time_start || "Time TBC")} <span>— ${SahaayaUI.escapeHtml(opp?.time_end || "")}</span></div>
+          <h3>${SahaayaUI.escapeHtml(opp?.title || "Community Activity")}</h3>
+          <div class="schedule-home"><span>⌂</span><strong>${SahaayaUI.escapeHtml(home.name)}</strong><span class="schedule-dot">·</span><span>${SahaayaUI.escapeHtml(home.address)}</span></div>
           <div class="schedule-details">
-            <div><small>DURATION</small><b>${opp?.duration_hours || 2} hrs</b></div>
-            <div><small>COORDINATOR</small><b>${home.contact_person || "Home team"}</b></div>
-            <div><small>CONTACT</small><b>${home.phone || "On file"}</b></div>
+            <div><small>DURATION</small><b>${SahaayaUI.escapeHtml(opp?.duration_hours || 2)} hrs</b></div>
+            <div><small>COORDINATOR</small><b>${SahaayaUI.escapeHtml(home.contact_person || "Home team")}</b></div>
+            <div><small>CONTACT</small><b>${SahaayaUI.escapeHtml(home.phone || "On file")}</b></div>
           </div>
-          ${app.coordinator_note ? `<div class="schedule-note"><span>“</span><div><small>FROM YOUR COORDINATOR</small><p>${app.coordinator_note}</p></div></div>` : ""}
+          ${app.coordinator_note ? `<div class="schedule-note"><span>“</span><div><small>FROM YOUR COORDINATOR</small><p>${SahaayaUI.escapeHtml(app.coordinator_note)}</p></div></div>` : ""}
         </div>
         <div class="schedule-card-footer">
           <span><i></i> Check-in will be recorded by the home.</span>
-          <button class="btn-secondary btn-sm directions-btn" data-address="${encodeURIComponent((home.name || "") + " " + (home.address || ""))}">View route ↗</button>
+          <button class="btn-secondary btn-sm directions-btn" data-address="${SahaayaUI.escapeHtml(encodeURIComponent((home.name || "") + " " + (home.address || "")))}">View route ↗</button>
         </div>
       `;      grid.appendChild(card);
     });
@@ -432,24 +432,24 @@ document.addEventListener("DOMContentLoaded", async () => {
       const tr = document.createElement("tr");
       tr.innerHTML = `
         <td>
-          <strong>${opp?.title || "Community Requirement"}</strong><br>
-          <small style="color: var(--portal-muted);">${home.name}</small>
+          <strong>${SahaayaUI.escapeHtml(opp?.title || "Community Requirement")}</strong><br>
+          <small style="color: var(--portal-muted);">${SahaayaUI.escapeHtml(home.name)}</small>
         </td>
         <td>
-          ${opp?.date || "—"}<br>
-          <small style="color: var(--portal-muted);">${opp?.time_start || ""} – ${opp?.time_end || ""}</small>
+          ${SahaayaUI.escapeHtml(opp?.date || "—")}<br>
+          <small style="color: var(--portal-muted);">${SahaayaUI.escapeHtml(opp?.time_start || "")} – ${SahaayaUI.escapeHtml(opp?.time_end || "")}</small>
         </td>
         <td>
-          <span class="match-pill match-high" style="font-size: 10px;">★ ${app.match_score || "—"}%</span>
+          <span class="match-pill match-high" style="font-size: 10px;">★ ${SahaayaUI.escapeHtml(app.match_score || "—")}%</span>
         </td>
         <td>${SahaayaUI.getStatusBadge(app.status)}</td>
         <td>
           <span style="font-size: 12px; color: ${app.coordinator_note ? "var(--portal-ink)" : "var(--portal-muted)"};">
-            ${app.coordinator_note || "Awaiting coordinator review"}
+            ${SahaayaUI.escapeHtml(app.coordinator_note || "Awaiting coordinator review")}
           </span>
         </td>
         <td>
-          <button class="btn-secondary btn-sm open-app-chat-btn" data-app-id="${app.id}">Chat</button>
+          <button class="btn-secondary btn-sm open-app-chat-btn" data-app-id="${SahaayaUI.escapeHtml(app.id)}">Chat</button>
         </td>
       `;
       tbody.appendChild(tr);
@@ -482,7 +482,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       footerHtml: `
         <div class="chat-input-bar">
           <textarea id="applicationChatInput" rows="2" maxlength="4000" placeholder="Write a message…" aria-label="Your message"></textarea>
-          <button class="btn-primary" id="applicationChatSend">Send</button>
+          <button class="btn-primary" id="applicationChatSend" disabled>Loading…</button>
         </div>
       `
     });
@@ -528,15 +528,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     const refresh = async (showError = false) => {
       try {
         const messages = await SahaayaDB.getApplicationMessages(app.id);
-        if (document.getElementById("applicationChatMessages")) renderMessages(messages);
+        if (document.getElementById("applicationChatMessages") === list) renderMessages(messages);
       } catch (error) {
         if (showError) SahaayaUI.showToast(error.message || "Could not load chat.", "error");
       }
     };
-    await refresh(true);
-
+    // Capture the controls before the network request and prevent clicks until
+    // the initial fetch and send handler are ready. A reopened modal is distinct.
     const input = document.getElementById("applicationChatInput");
     const send = document.getElementById("applicationChatSend");
+    await refresh(true);
+    if (document.getElementById("applicationChatMessages") !== list ||
+        !document.getElementById("sahaayaSharedModal")?.classList.contains("open")) return;
     const sendMessage = async () => {
       const message = input.value.trim();
       if (!message || send.disabled) return;
@@ -566,6 +569,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     });
 
+    send.disabled = false;
+    send.textContent = "Send";
     activeChatPoll = setInterval(() => {
       const modal = document.getElementById("sahaayaSharedModal");
       if (!modal || !modal.classList.contains("open") || !document.getElementById("applicationChatMessages")) {
@@ -600,14 +605,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       const tr = document.createElement("tr");
       tr.innerHTML = `
-        <td><strong>${record.date}</strong></td>
-        <td>${record.opportunity_title}</td>
-        <td>${home.name}</td>
-        <td><strong style="color: var(--portal-primary); font-size: 14px;">+${record.hours_credited} hrs</strong></td>
+        <td><strong>${SahaayaUI.escapeHtml(record.date)}</strong></td>
+        <td>${SahaayaUI.escapeHtml(record.opportunity_title)}</td>
+        <td>${SahaayaUI.escapeHtml(home.name)}</td>
+        <td><strong style="color: var(--portal-primary); font-size: 14px;">+${SahaayaUI.escapeHtml(record.hours_credited)} hrs</strong></td>
         <td>${SahaayaUI.getStatusBadge(record.status)}</td>
         <td>
           <button class="btn-secondary btn-sm feedback-btn"
-            data-record-id="${record.id}" data-opp-id="${record.opportunity_id}">
+            data-record-id="${SahaayaUI.escapeHtml(record.id)}" data-opp-id="${SahaayaUI.escapeHtml(record.opportunity_id)}">
             💬 Give Feedback
           </button>
         </td>
