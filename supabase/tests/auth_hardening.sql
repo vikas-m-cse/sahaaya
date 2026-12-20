@@ -15,6 +15,16 @@ BEGIN
   THEN
     RAISE EXCEPTION 'Unsafe client permissions remain';
   END IF;
+  IF to_regprocedure('public.is_admin()') IS NOT NULL
+    OR to_regprocedure('public.get_user_home_id()') IS NOT NULL
+    OR to_regprocedure('public.get_user_volunteer_id()') IS NOT NULL
+    OR has_function_privilege('anon', 'sahaaya_private.is_admin()', 'EXECUTE')
+    OR has_function_privilege('authenticated', 'public.handle_new_user()', 'EXECUTE')
+    OR has_function_privilege('authenticated', 'public.enforce_home_verification_gate()', 'EXECUTE')
+    OR NOT has_function_privilege('authenticated', 'sahaaya_private.is_admin()', 'EXECUTE')
+  THEN
+    RAISE EXCEPTION 'Unsafe helper visibility or trigger execution grants';
+  END IF;
   IF NOT has_column_privilege('authenticated', 'public.profiles', 'full_name', 'UPDATE') THEN
     RAISE EXCEPTION 'Normal profile edit permission missing';
   END IF;
@@ -47,8 +57,8 @@ SELECT set_config('request.jwt.claim.sub', 'cbe5ad46-9d1c-4def-8e5c-000000000001
 SELECT set_config('request.jwt.claims', '{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000001","role":"authenticated"}', true);
 DO $$
 BEGIN
-  IF public.is_admin() OR public.get_user_home_id() IS NOT NULL
-     OR public.get_user_volunteer_id() IS NULL THEN
+  IF sahaaya_private.is_admin() OR sahaaya_private.get_user_home_id() IS NOT NULL
+     OR sahaaya_private.get_user_volunteer_id() IS NULL THEN
     RAISE EXCEPTION 'Incorrect role resolution';
   END IF;
   BEGIN
@@ -76,8 +86,8 @@ SELECT set_config('request.jwt.claim.sub', 'cbe5ad46-9d1c-4def-8e5c-000000000002
 SELECT set_config('request.jwt.claims', '{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000002","role":"authenticated"}', true);
 DO $$
 BEGIN
-  IF public.is_admin() OR public.get_user_home_id() IS NULL
-    OR public.get_user_volunteer_id() IS NOT NULL THEN
+  IF sahaaya_private.is_admin() OR sahaaya_private.get_user_home_id() IS NULL
+    OR sahaaya_private.get_user_volunteer_id() IS NOT NULL THEN
     RAISE EXCEPTION 'Incorrect care home role resolution';
   END IF;
   BEGIN
@@ -95,6 +105,9 @@ RESET ROLE;
 
 -- Trusted admin promotion is still possible through an administrative SQL
 -- operation; never allow this operation from the public application.
+-- Clear the simulated JWT before the trusted operation (including old triggers).
+SELECT set_config('request.jwt.claim.sub', '', true);
+SELECT set_config('request.jwt.claims', '{}', true);
 UPDATE public.profiles SET role = 'admin'
 WHERE id = 'cbe5ad46-9d1c-4def-8e5c-000000000001';
 SET LOCAL ROLE authenticated;
@@ -102,7 +115,7 @@ SELECT set_config('request.jwt.claim.sub', 'cbe5ad46-9d1c-4def-8e5c-000000000001
 SELECT set_config('request.jwt.claims', '{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000001","role":"authenticated"}', true);
 DO $$
 BEGIN
-  IF NOT public.is_admin() OR public.get_user_volunteer_id() IS NOT NULL THEN
+  IF NOT sahaaya_private.is_admin() OR sahaaya_private.get_user_volunteer_id() IS NOT NULL THEN
     RAISE EXCEPTION 'Trusted admin promotion or role isolation failed';
   END IF;
   UPDATE public.old_age_homes SET verification_status = 'documents_required'
@@ -187,7 +200,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', 'cbe5ad46-9d1c-4def-8e5c-000000000002', true);
 SELECT set_config('request.jwt.claims', '{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000002","role":"authenticated"}', true);
 INSERT INTO public.activities (id, home_id, title, description, activity_type, date, start_time, end_time, volunteers_required)
-VALUES ('cbe5ad46-9d1c-4def-8e5c-000000000005', public.get_user_home_id(),
+VALUES ('cbe5ad46-9d1c-4def-8e5c-000000000005', sahaaya_private.get_user_home_id(),
   'Regression activity', 'Synthetic fixture', 'music', CURRENT_DATE, '10:00', '12:00', 2);
 RESET ROLE;
 
@@ -198,13 +211,13 @@ DO $$
 BEGIN
   BEGIN
     INSERT INTO public.applications (activity_id, volunteer_id, status)
-    VALUES ('cbe5ad46-9d1c-4def-8e5c-000000000005', public.get_user_volunteer_id(), 'approved');
+    VALUES ('cbe5ad46-9d1c-4def-8e5c-000000000005', sahaaya_private.get_user_volunteer_id(), 'approved');
     RAISE EXCEPTION 'Preapproved application was not rejected';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   INSERT INTO public.applications (id, activity_id, volunteer_id, volunteer_note)
   VALUES ('cbe5ad46-9d1c-4def-8e5c-000000000006',
-    'cbe5ad46-9d1c-4def-8e5c-000000000005', public.get_user_volunteer_id(), 'Fixture application');
+    'cbe5ad46-9d1c-4def-8e5c-000000000005', sahaaya_private.get_user_volunteer_id(), 'Fixture application');
   BEGIN
     UPDATE public.applications SET status = 'approved'
     WHERE id = 'cbe5ad46-9d1c-4def-8e5c-000000000006';

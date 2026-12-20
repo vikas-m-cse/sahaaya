@@ -13,7 +13,9 @@ This is a security patch for review, not a completed production security audit.
   rather than localStorage. Supabase's own browser session remains necessary.
 - Database grants and triggers protect profile IDs, roles and identity email;
   trusted SQL or an authorized server process is required to change roles.
-- Role-specific ownership helpers enforce the registered role. Care homes
+- Role-specific ownership helpers enforce the registered role. These helpers
+  are in a non-exposed schema and trigger-only functions cannot be called by
+  browser clients. Care homes
   cannot set their own verification state or review checks. Final approval
   requires three actual, distinct uploaded evidence objects under that home.
 - Volunteer applications must start in the applied state, and the application
@@ -29,8 +31,11 @@ This is a security patch for review, not a completed production security audit.
 
 1. Back up the database, record the currently approved administrator accounts,
    and make a staging copy. Confirm all existing migrations through
-   202611190005 have been applied in order. Do not rerun an older auth trigger
-   file after applying the new migration.
+   202611190005 have been applied in order. On manually maintained deployments,
+   inspect actual tables, triggers and constraints rather than trusting an empty
+   migration history. Check whether email_outbox exists and apply its preceding
+   migration if missing. Do not rerun an older auth trigger file after applying
+   the new migrations.
 2. Inspect existing admins from a trusted SQL Editor (read-only):
 
    ```sql
@@ -45,8 +50,9 @@ This is a security patch for review, not a completed production security audit.
    does not demote or delete existing users. If any unexpected admin account
    exists, investigate account creation and data access, revoke that account's
    access/session through trusted administrative controls, and review logs.
-3. Apply supabase/migrations/202612200001_auth_hardening.sql in the staging
-   database using the trusted SQL Editor or normal migration tooling.
+3. Apply supabase/migrations/202612200001_auth_hardening.sql followed by
+   202612200002_private_auth_helpers.sql in the staging database using trusted
+   migration tooling. Do not expose the sahaaya_private schema via the Data API.
 4. Disable outbound mail/webhooks in staging, then run
    supabase/tests/auth_hardening.sql in its SQL Editor. It uses synthetic
    accounts and synthetic storage metadata (not actual files), then rolls back the
@@ -70,7 +76,7 @@ This is a security patch for review, not a completed production security audit.
 
 ## Local regression results
 
-On 2026-12-20 the complete checked-in schema, Auth trigger, and all eleven
+On 2026-12-20 the complete checked-in schema, Auth trigger, and all twelve
 ordered migrations ran successfully in an isolated PGlite PostgreSQL instance.
 The expanded SQL regression passed: identity updates and invalid role grants
 were blocked; legitimate profile edits, administrative review, evidence-gated
@@ -87,6 +93,8 @@ To reproduce the local SQL test (Node 22+; does not connect to Supabase):
 npm ci
 npm install --no-save --package-lock=false @electric-sql/pglite@0.6.3
 node supabase/tests/run-local.mjs
+# Also exercise an older manually configured role-change trigger:
+SAHAAYA_TEST_LEGACY_PROFILE_TRIGGER=1 node supabase/tests/run-local.mjs
 ```
 
 The harness uses in-memory PostgreSQL (PGlite 0.6.3, PostgreSQL 19) with minimal
@@ -95,13 +103,37 @@ the hosted Supabase stack, does not perform real sign-in, send email, or
 upload files, and cannot establish the deployed project's actual grants or
 PostgreSQL version.
 
+## Hosted staging verification
+
+On 2026-12-20 a new, isolated hosted Supabase PostgreSQL 17 project was
+initialized from the checked-in schema and all ordered migrations. The full
+SQL regression passed before and after the private-helper migration. The
+warning-level security advisor returned no findings after the latter migration
+(check completed); pre-existing RLS performance recommendations remain.
+The local test harness also passed with the optional legacy profile trigger.
+
+An actual Supabase JS SDK smoke test used a temporary, confirmed synthetic Auth
+user and the staging publishable key. Incorrect password, valid login with
+session tokens, server getUser validation, authenticated profile read, rejection
+of a client role edit, successful normal profile edit, token refresh, remote
+logout and cleared local session all passed. A trusted read-back confirmed
+the role was unchanged and the normal edit persisted. The fixture account
+was removed; Auth users, identities, sessions, profiles, volunteers, storage
+metadata and email outbox were verified empty. No production credentials or
+user data were copied to staging.
+
 ## Limits and follow-up
 
-- Local PostgreSQL, JavaScript tests and a successful build are not a browser
-  or hosted Supabase integration test. The SQL regression still must be run
-  in staging.
-- The original admin accounts were not inspected. The live schema, grants,
-  email configuration, historical secrets and deployment state are unverified.
+- The hosted SQL and SDK smoke tests are not a full browser end-to-end test.
+  Real self-service email confirmation, password reset delivery, storage
+  upload/download and outbound email delivery still need a staging browser
+  test with an authorized test mailbox and deployment.
+- Inspect missing or inconsistent role-specific records before release; do not
+  infer privileged roles from editable Auth metadata. Reconcile the approved
+  administrator list and actual schema, grants, email configuration,
+  historical secrets and deployment state before production changes.
+- The security advisor is not a comprehensive audit. The remaining RLS
+  performance recommendations should be reviewed separately.
 - Profile reads remain broadly available to signed-in users in the existing
   schema. Plan a separate least-privilege profile/read model so contact details
   are shared only with appropriate participants.

@@ -46,7 +46,26 @@ try {
   }
   await run('supabase/schema.sql')
   await run('supabase/auth_triggers.sql')
-  for (const f of (await fs.readdir(path.join(root,'supabase/migrations'))).sort()) await run('supabase/migrations/'+f)
+  for (const f of (await fs.readdir(path.join(root,'supabase/migrations'))).sort()) {
+    if (f.endsWith('_private_auth_helpers.sql') && process.env.SAHAAYA_TEST_LEGACY_PROFILE_TRIGGER === '1') {
+      // Reproduce the optional role trigger found in an older deployment.
+      await db.exec(`
+        CREATE FUNCTION public.prevent_unauthorized_profile_role_change()
+        RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+        BEGIN
+          IF NEW.role IS DISTINCT FROM OLD.role AND auth.uid() IS NOT NULL AND NOT public.is_admin() THEN
+            RAISE EXCEPTION 'Only a platform administrator can change account roles.';
+          END IF;
+          RETURN NEW;
+        END;
+        $$;
+        CREATE TRIGGER protect_profile_role_change BEFORE UPDATE OF role ON public.profiles
+        FOR EACH ROW EXECUTE FUNCTION public.prevent_unauthorized_profile_role_change();
+      `)
+      console.log('Installed legacy profile trigger fixture')
+    }
+    await run('supabase/migrations/'+f)
+  }
   await run('supabase/tests/auth_hardening.sql')
   const { count } = (await db.query('SELECT count(*) FROM auth.users')).rows[0]
   if (Number(count) !== 0) throw new Error('Regression fixtures were not rolled back')
