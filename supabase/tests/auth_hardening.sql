@@ -111,4 +111,172 @@ BEGIN
 END
 $$;
 RESET ROLE;
+
+-- Extended workflow: these are synthetic storage metadata rows, not actual
+-- uploaded files. Real Storage uploads/downloads must also be tested in staging.
+INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_user_meta_data, created_at, updated_at)
+VALUES
+  ('cbe5ad46-9d1c-4def-8e5c-000000000003', 'authenticated', 'authenticated',
+   'auth-regression-applicant@example.invalid', now(), '{"role":"volunteer"}', now(), now()),
+  ('cbe5ad46-9d1c-4def-8e5c-000000000004', 'authenticated', 'authenticated',
+   'auth-regression-unconfirmed@example.invalid', NULL, '{"role":"volunteer"}', now(), now());
+
+-- The owner can submit evidence, but may neither self-approve nor upload
+-- objects under a different identity.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', 'cbe5ad46-9d1c-4def-8e5c-000000000002', true);
+SELECT set_config('request.jwt.claims', '{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000002","role":"authenticated"}', true);
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO storage.objects (bucket_id, name)
+    VALUES ('home-verification', 'cbe5ad46-9d1c-4def-8e5c-000000000003/foreign.pdf');
+    RAISE EXCEPTION 'Cross-owner evidence insert was not rejected';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  INSERT INTO storage.objects (bucket_id, name) VALUES
+    ('home-verification', auth.uid()::text || '/legal.pdf'),
+    ('home-verification', auth.uid()::text || '/address.pdf'),
+    ('home-verification', auth.uid()::text || '/safety.pdf');
+  UPDATE public.old_age_homes
+  SET verification_documents = jsonb_build_array(
+    jsonb_build_object('kind','legal_registration','path',auth.uid()::text || '/legal.pdf'),
+    jsonb_build_object('kind','address_proof','path',auth.uid()::text || '/address.pdf'),
+    jsonb_build_object('kind','safety_policy','path',auth.uid()::text || '/missing.pdf'))
+  WHERE profile_id = auth.uid();
+  IF NOT FOUND THEN RAISE EXCEPTION 'Evidence submission failed'; END IF;
+END
+$$;
+RESET ROLE;
+
+-- Admin cannot finish verification on nonexistent evidence, but can approve
+-- after the owner submits the valid paths.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', 'cbe5ad46-9d1c-4def-8e5c-000000000001', true);
+SELECT set_config('request.jwt.claims', '{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000001","role":"authenticated"}', true);
+DO $$
+BEGIN
+  BEGIN
+    UPDATE public.old_age_homes SET verification_status = 'verified'
+    WHERE profile_id = 'cbe5ad46-9d1c-4def-8e5c-000000000002';
+    RAISE EXCEPTION 'Missing evidence was not rejected';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'Final approval requires three distinct uploaded evidence documents' THEN RAISE; END IF;
+  END;
+END
+$$;
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', 'cbe5ad46-9d1c-4def-8e5c-000000000002', true);
+SELECT set_config('request.jwt.claims', '{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000002","role":"authenticated"}', true);
+UPDATE public.old_age_homes
+SET verification_documents = jsonb_set(verification_documents, '{2,path}', to_jsonb(auth.uid()::text || '/safety.pdf'))
+WHERE profile_id = auth.uid();
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', 'cbe5ad46-9d1c-4def-8e5c-000000000001', true);
+SELECT set_config('request.jwt.claims', '{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000001","role":"authenticated"}', true);
+UPDATE public.old_age_homes SET verification_status = 'verified'
+WHERE profile_id = 'cbe5ad46-9d1c-4def-8e5c-000000000002';
+RESET ROLE;
+
+-- Published by the approved home, then applied to by a volunteer.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', 'cbe5ad46-9d1c-4def-8e5c-000000000002', true);
+SELECT set_config('request.jwt.claims', '{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000002","role":"authenticated"}', true);
+INSERT INTO public.activities (id, home_id, title, description, activity_type, date, start_time, end_time, volunteers_required)
+VALUES ('cbe5ad46-9d1c-4def-8e5c-000000000005', public.get_user_home_id(),
+  'Regression activity', 'Synthetic fixture', 'music', CURRENT_DATE, '10:00', '12:00', 2);
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', 'cbe5ad46-9d1c-4def-8e5c-000000000003', true);
+SELECT set_config('request.jwt.claims', '{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000003","role":"authenticated"}', true);
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO public.applications (activity_id, volunteer_id, status)
+    VALUES ('cbe5ad46-9d1c-4def-8e5c-000000000005', public.get_user_volunteer_id(), 'approved');
+    RAISE EXCEPTION 'Preapproved application was not rejected';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  INSERT INTO public.applications (id, activity_id, volunteer_id, volunteer_note)
+  VALUES ('cbe5ad46-9d1c-4def-8e5c-000000000006',
+    'cbe5ad46-9d1c-4def-8e5c-000000000005', public.get_user_volunteer_id(), 'Fixture application');
+  BEGIN
+    UPDATE public.applications SET status = 'approved'
+    WHERE id = 'cbe5ad46-9d1c-4def-8e5c-000000000006';
+    RAISE EXCEPTION 'Self-approval was not rejected';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  INSERT INTO public.application_messages (application_id, sender_id, sender_role, message)
+  VALUES ('cbe5ad46-9d1c-4def-8e5c-000000000006', auth.uid(), 'volunteer', 'Fixture message');
+END
+$$;
+RESET ROLE;
+
+-- An unrelated volunteer cannot see the application or conversation.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', 'cbe5ad46-9d1c-4def-8e5c-000000000004', true);
+SELECT set_config('request.jwt.claims', '{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000004","role":"authenticated"}', true);
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.applications WHERE id = 'cbe5ad46-9d1c-4def-8e5c-000000000006')
+    OR EXISTS (SELECT 1 FROM public.application_messages WHERE application_id = 'cbe5ad46-9d1c-4def-8e5c-000000000006')
+  THEN RAISE EXCEPTION 'Unrelated user can read private application or chat'; END IF;
+  BEGIN
+    INSERT INTO public.application_messages (application_id, sender_id, sender_role, message)
+    VALUES ('cbe5ad46-9d1c-4def-8e5c-000000000006', auth.uid(), 'volunteer', 'Unauthorized fixture');
+    RAISE EXCEPTION 'Unrelated user can send messages';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END
+$$;
+RESET ROLE;
+
+-- Host reviews, replies and records attendance using the application's fields.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', 'cbe5ad46-9d1c-4def-8e5c-000000000002', true);
+SELECT set_config('request.jwt.claims', '{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000002","role":"authenticated"}', true);
+DO $$
+BEGIN
+  UPDATE public.applications SET status = 'approved', reviewed_at = now(), coordinator_note = 'Fixture approved'
+  WHERE id = 'cbe5ad46-9d1c-4def-8e5c-000000000006';
+  IF NOT FOUND THEN RAISE EXCEPTION 'Host approval failed'; END IF;
+  INSERT INTO public.application_messages (application_id, sender_id, sender_role, message)
+  VALUES ('cbe5ad46-9d1c-4def-8e5c-000000000006', auth.uid(), 'home', 'Fixture reply');
+  INSERT INTO public.attendance (activity_id, volunteer_id, status, hours)
+  SELECT activity_id, volunteer_id, 'present', 2 FROM public.applications
+  WHERE id = 'cbe5ad46-9d1c-4def-8e5c-000000000006'
+  ON CONFLICT (activity_id, volunteer_id) DO UPDATE SET status = EXCLUDED.status, hours = EXCLUDED.hours;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Host attendance failed'; END IF;
+  UPDATE public.applications SET status = 'attended', reviewed_at = now()
+  WHERE id = 'cbe5ad46-9d1c-4def-8e5c-000000000006';
+END
+$$;
+RESET ROLE;
+
+-- Exercise trusted outbox function and assert expected workflow events.
+-- Profiles may have stale email data; only confirmed Auth email is used.
+UPDATE public.profiles SET email = 'stale-profile@example.invalid'
+WHERE id = 'cbe5ad46-9d1c-4def-8e5c-000000000003';
+SELECT public.enqueue_sahaaya_email('cbe5ad46-9d1c-4def-8e5c-000000000003','application_status_changed','{}');
+SELECT public.enqueue_sahaaya_email('cbe5ad46-9d1c-4def-8e5c-000000000004','application_status_changed','{}');
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.email_outbox WHERE recipient_profile_id = 'cbe5ad46-9d1c-4def-8e5c-000000000004')
+    OR EXISTS (SELECT 1 FROM public.email_outbox WHERE recipient_profile_id = 'cbe5ad46-9d1c-4def-8e5c-000000000003'
+      AND recipient_email <> 'auth-regression-applicant@example.invalid')
+  THEN RAISE EXCEPTION 'Unverified or stale email was queued'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.email_outbox WHERE recipient_profile_id = 'cbe5ad46-9d1c-4def-8e5c-000000000002' AND event_type = 'application_received')
+    OR NOT EXISTS (SELECT 1 FROM public.email_outbox WHERE recipient_profile_id = 'cbe5ad46-9d1c-4def-8e5c-000000000003' AND event_type = 'application_status_changed'
+      AND payload->>'application_id' = 'cbe5ad46-9d1c-4def-8e5c-000000000006')
+    OR NOT EXISTS (SELECT 1 FROM public.email_outbox WHERE recipient_profile_id = 'cbe5ad46-9d1c-4def-8e5c-000000000003' AND event_type = 'new_application_message')
+    OR NOT EXISTS (SELECT 1 FROM public.email_outbox WHERE recipient_profile_id = 'cbe5ad46-9d1c-4def-8e5c-000000000003' AND event_type = 'attendance_recorded')
+  THEN RAISE EXCEPTION 'Expected workflow email event missing'; END IF;
+END
+$$;
+
 ROLLBACK;

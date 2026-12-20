@@ -49,7 +49,8 @@ This is a security patch for review, not a completed production security audit.
    database using the trusted SQL Editor or normal migration tooling.
 4. Disable outbound mail/webhooks in staging, then run
    supabase/tests/auth_hardening.sql in its SQL Editor. It uses synthetic
-   accounts and rolls back the transaction. Do NOT run the fixture test in
+   accounts and synthetic storage metadata (not actual files), then rolls back the
+   transaction. Do NOT run the fixture test in
    production.
 5. Run Node 18+ tests locally: `node --test tests/auth-hardening.test.cjs`.
    With repo dependencies installed, run `npm run build`.
@@ -67,10 +68,38 @@ This is a security patch for review, not a completed production security audit.
    and repeat the non-destructive smoke checks. If deployment fails, stop
    and diagnose; do not roll back by reinstating the insecure old role trigger.
 
+## Local regression results
+
+On 2026-12-20 the complete checked-in schema, Auth trigger, and all eleven
+ordered migrations ran successfully in an isolated PGlite PostgreSQL instance.
+The expanded SQL regression passed: identity updates and invalid role grants
+were blocked; legitimate profile edits, administrative review, evidence-gated
+verification, volunteer application, participant chat, host attendance, and
+verified-address email queuing worked. All fixture changes were rolled back.
+Seven JavaScript tests and the Vite production build also passed. The build
+was exercised with a synthetic public configuration; no live app credentials
+or hosted database were used. Classic script bundling warnings are expected:
+the Vite plugin copies those source scripts into dist.
+
+To reproduce the local SQL test (Node 22+; does not connect to Supabase):
+
+```sh
+npm ci
+npm install --no-save --package-lock=false @electric-sql/pglite@0.6.3
+node supabase/tests/run-local.mjs
+```
+
+The harness uses in-memory PostgreSQL (PGlite 0.6.3, PostgreSQL 19) with minimal
+Auth and Storage SQL fixtures plus representative client grants. It is not
+the hosted Supabase stack, does not perform real sign-in, send email, or
+upload files, and cannot establish the deployed project's actual grants or
+PostgreSQL version.
+
 ## Limits and follow-up
 
-- Local JavaScript syntax checks and mocked tests are not a browser or hosted
-  Supabase integration test. The SQL regression script must be run in staging.
+- Local PostgreSQL, JavaScript tests and a successful build are not a browser
+  or hosted Supabase integration test. The SQL regression still must be run
+  in staging.
 - The original admin accounts were not inspected. The live schema, grants,
   email configuration, historical secrets and deployment state are unverified.
 - Profile reads remain broadly available to signed-in users in the existing
