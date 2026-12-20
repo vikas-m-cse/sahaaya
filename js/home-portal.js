@@ -106,7 +106,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             <span class="notice-icon">✓</span>
             <div>
               <strong>Verified Partner Home:</strong>
-              Registered partner${currentHome.registration_number ? ` · Registration ID: ${currentHome.registration_number}` : ""}. Your volunteer requirements are actively recommended to verified volunteers.
+              Registered partner${currentHome.registration_number ? ` · Registration ID: ${SahaayaUI.escapeHtml(currentHome.registration_number)}` : ""}. Your volunteer requirements are actively recommended to verified volunteers.
             </div>
           </div>
           <span class="badge badge-success">✓ Verified Partner</span>
@@ -130,7 +130,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <span class="admin-review-kicker">STEP 1 · TRUST & SAFETY</span>
         <h3>Your application is accepted — submit verification documents</h3>
         <p>The Sahaaya team has accepted your initial home application. Upload the required documents below for final verification and approval.</p>
-        <div class="home-evidence-list">${existing.map(doc => `<div class="home-evidence-item"><strong>${doc.label || doc.file_name || "Verification document"}</strong><span>Uploaded · ${doc.uploaded_at ? new Date(doc.uploaded_at).toLocaleDateString() : "Date unavailable"}</span></div>`).join("") || "<p>No documents uploaded yet. Please submit legal registration proof, address proof and your resident safety policy.</p>"}</div>
+        <div class="home-evidence-list">${existing.map(doc => `<div class="home-evidence-item"><strong>${SahaayaUI.escapeHtml(doc.label || doc.file_name || "Verification document")}</strong><span>Uploaded · ${doc.uploaded_at ? new Date(doc.uploaded_at).toLocaleDateString() : "Date unavailable"}</span></div>`).join("") || "<p>No documents uploaded yet. Please submit legal registration proof, address proof and your resident safety policy.</p>"}</div>
         <form id="homeEvidenceForm" class="home-evidence-form">
           <label>Document type<select name="kind" required><option value="">Choose evidence</option><option value="legal_registration">Legal registration / trust / society certificate</option><option value="address_proof">Address proof for the residence</option><option value="safety_policy">Resident safety / safeguarding policy</option><option value="care_operations">Care operations / facility evidence</option><option value="coordinator_authority">Coordinator authorization</option></select></label>
           <label>Upload document (PDF, JPG or PNG; max 10 MB)<input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label>
@@ -208,11 +208,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         </div>
         <div class="portal-card-body">
           <div style="font-size: 11px; font-weight: 700; color: var(--portal-muted); margin-bottom: 6px;">
-            ACTIVITY: ${opp?.title || "Volunteer Requirement"}
+            ACTIVITY: ${SahaayaUI.escapeHtml(opp?.title || "Volunteer Requirement")}
           </div>
-          <h3 style="margin-bottom: 4px;">${volunteer.name}</h3>
+          <h3 style="margin-bottom: 4px;">${SahaayaUI.escapeHtml(volunteer.name)}</h3>
           <div style="font-size: 12px; color: var(--portal-muted); margin-bottom: 14px;">
-            📞 ${volunteer.phone || "Phone on file"} · ✉ ${volunteer.email}
+            📞 ${SahaayaUI.escapeHtml(volunteer.phone || "Phone on file")} · ✉ ${SahaayaUI.escapeHtml(volunteer.email)}
           </div>
 
           <div style="background: #f7faf7; border-radius: 12px; padding: 14px; margin-bottom: 14px;">
@@ -220,17 +220,17 @@ document.addEventListener("DOMContentLoaded", async () => {
               Volunteer's Application Message:
             </strong>
             <p style="margin: 0; font-size: 13px; font-style: italic; color: #2e443f;">
-              "${app.volunteer_note ? app.volunteer_note : "No message provided by the volunteer."}"
+              "${SahaayaUI.escapeHtml(app.volunteer_note ? app.volunteer_note : "No message provided by the volunteer.")}"
             </p>
           </div>
 
         </div>
         <div class="portal-card-footer">
-          <button class="btn-secondary btn-sm open-app-chat-btn" data-app-id="${app.id}">Chat</button>
-          <button class="btn-danger btn-sm decline-btn" data-app-id="${app.id}">
+          <button class="btn-secondary btn-sm open-app-chat-btn" data-app-id="${SahaayaUI.escapeHtml(app.id)}">Chat</button>
+          <button class="btn-danger btn-sm decline-btn" data-app-id="${SahaayaUI.escapeHtml(app.id)}">
             Decline
           </button>
-          <button class="btn-primary btn-sm approve-btn" data-app-id="${app.id}" data-volunteer="${volunteer.name}">
+          <button class="btn-primary btn-sm approve-btn" data-app-id="${SahaayaUI.escapeHtml(app.id)}" data-volunteer="${SahaayaUI.escapeHtml(volunteer.name)}">
             Approve Volunteer ✓
           </button>
         </div>
@@ -343,25 +343,25 @@ document.addEventListener("DOMContentLoaded", async () => {
           ${SahaayaUI.getStatusBadge(opp.status)}
         </div>
         <div class="portal-card-body">
-          <h3>${opp.title}</h3>
-          <p>${opp.description}</p>
+          <h3>${SahaayaUI.escapeHtml(opp.title)}</h3>
+          <p>${SahaayaUI.escapeHtml(opp.description)}</p>
 
           <div style="background: #f8faf7; border-radius: 10px; padding: 12px; font-size: 12px; margin-bottom: 12px;">
-            <div><strong>🗓 Date:</strong> ${opp.date}</div>
-            <div><strong>⏰ Time:</strong> ${opp.time_start} – ${opp.time_end} (${opp.duration_hours} hrs)</div>
-            <div><strong>👥 Volunteers Needed:</strong> ${opp.spots_needed} (${opp.spots_filled || 0} approved)</div>
+            <div><strong>🗓 Date:</strong> ${SahaayaUI.escapeHtml(opp.date)}</div>
+            <div><strong>⏰ Time:</strong> ${SahaayaUI.escapeHtml(opp.time_start)} – ${SahaayaUI.escapeHtml(opp.time_end)} (${SahaayaUI.escapeHtml(opp.duration_hours)} hrs)</div>
+            <div><strong>👥 Volunteers Needed:</strong> ${SahaayaUI.escapeHtml(opp.spots_needed)} (${SahaayaUI.escapeHtml(opp.spots_filled || 0)} approved)</div>
           </div>
 
           <div style="font-size: 12px; color: var(--portal-muted);">
-            <strong>Skills Requested:</strong> ${(opp.required_skills || []).join(", ") || "General empathy & patience"}
+            <strong>Skills Requested:</strong> ${SahaayaUI.escapeHtml((opp.required_skills || []).join(", ") || "General empathy & patience")}
           </div>
         </div>
         <div class="portal-card-footer">
           <span style="font-size: 12px; font-weight: 700; color: ${spotsLeft === 0 ? '#991b1b' : 'var(--portal-primary)'};">
             ${spotsLeft === 0 ? "All spots filled" : `${spotsLeft} spots remaining`}
           </span>
-          <button class="btn-secondary btn-sm edit-opp-btn" data-opp-id="${opp.id}">Edit Need</button>
-          <button class="btn-danger btn-sm delete-opp-btn" data-opp-id="${opp.id}" data-title="${opp.title}">Delete</button>
+          <button class="btn-secondary btn-sm edit-opp-btn" data-opp-id="${SahaayaUI.escapeHtml(opp.id)}">Edit Need</button>
+          <button class="btn-danger btn-sm delete-opp-btn" data-opp-id="${SahaayaUI.escapeHtml(opp.id)}" data-title="${SahaayaUI.escapeHtml(opp.title)}">Delete</button>
         </div>
       `;
       grid.appendChild(card);
@@ -530,22 +530,22 @@ document.addEventListener("DOMContentLoaded", async () => {
       const tr = document.createElement("tr");
       tr.innerHTML = `
         <td>
-          <strong>${volunteer.name}</strong><br>
-          <small style="color: var(--portal-muted);">${volunteer.phone}</small>
+          <strong>${SahaayaUI.escapeHtml(volunteer.name)}</strong><br>
+          <small style="color: var(--portal-muted);">${SahaayaUI.escapeHtml(volunteer.phone)}</small>
         </td>
-        <td>${opp?.title || "Activity"}</td>
+        <td>${SahaayaUI.escapeHtml(opp?.title || "Activity")}</td>
         <td>
-          ${opp?.date || "—"}<br>
-          <small style="color: var(--portal-muted);">${opp?.time_start} – ${opp?.time_end}</small>
+          ${SahaayaUI.escapeHtml(opp?.date || "—")}<br>
+          <small style="color: var(--portal-muted);">${SahaayaUI.escapeHtml(opp?.time_start)} – ${SahaayaUI.escapeHtml(opp?.time_end)}</small>
         </td>
-        <td><strong>+${opp?.duration_hours || 2.0} hrs</strong></td>
+        <td><strong>+${SahaayaUI.escapeHtml(opp?.duration_hours || 2.0)} hrs</strong></td>
         <td>${SahaayaUI.getStatusBadge(app.status)}</td>
         <td>
-          <button class="btn-secondary btn-sm open-app-chat-btn" data-app-id="${app.id}">Chat</button>
+          <button class="btn-secondary btn-sm open-app-chat-btn" data-app-id="${SahaayaUI.escapeHtml(app.id)}">Chat</button>
           ${
             app.status === SAHAAYA_CONFIG.APPLICATION_STATUS.ATTENDED
               ? `<span style="color: var(--portal-primary); font-size: 12px; font-weight: 700;">✓ Hours Credited</span>`
-              : `<button class="btn-primary btn-sm mark-present-btn" data-app-id="${app.id}" data-volunteer="${volunteer.name}" data-hours="${opp?.duration_hours || 2.0}">
+              : `<button class="btn-primary btn-sm mark-present-btn" data-app-id="${SahaayaUI.escapeHtml(app.id)}" data-volunteer="${SahaayaUI.escapeHtml(volunteer.name)}" data-hours="${SahaayaUI.escapeHtml(opp?.duration_hours || 2.0)}">
                    Mark Present ✓
                  </button>`
           }

@@ -98,7 +98,7 @@ function openLandingModal(type, activity) {
   if (activity) {
     html = `
       <div class="eyebrow">OPPORTUNITY</div>
-      <h2>${activity}</h2>
+      <h2>${SahaayaUI.escapeHtml(activity)}</h2>
       <p>
         <b>Silver Springs Home · Whitefield</b><br><br>
         Sunday · 11:00 AM–1:00 PM<br>
@@ -169,15 +169,6 @@ function openLandingModal(type, activity) {
     try{await SahaayaAuth.sendPasswordReset(email);setLoginStatus("If an account exists for this email, a password-reset link has been sent. Check your inbox and spam folder.");}
     catch(error){setLoginStatus(error.message||"Could not send the reset email.",true);}finally{button.disabled=false;}
   });
-  if(new URLSearchParams(window.location.search).has("reset_password")){
-    const recovery=document.createElement("div");recovery.className="modal open";
-    recovery.innerHTML='<div class="modal-backdrop"></div><div class="modal-card"><button class="close" type="button" aria-label="Close">×</button><div class="eyebrow">ACCOUNT RECOVERY</div><h2>Choose a new password.</h2><form class="form" id="newPasswordForm"><div class="field field-wide"><label for="newPassword">New password</label><input required id="newPassword" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></div><button class="btn primary" type="submit">Update password</button><p class="signup-status" id="resetStatus" role="status" aria-live="polite"></p></form></div>';
-    document.body.appendChild(recovery);recovery.querySelector(".close").addEventListener("click",()=>recovery.remove());recovery.querySelector(".modal-backdrop").addEventListener("click",()=>recovery.remove());
-    recovery.querySelector("#newPasswordForm").addEventListener("submit",async event=>{event.preventDefault();const btn=recovery.querySelector('button[type="submit"]'),status=recovery.querySelector("#resetStatus");btn.disabled=true;btn.textContent="Updating…";
-      try{await SahaayaAuth.updatePassword(recovery.querySelector("#newPassword").value);status.textContent="Password updated. You can now sign in.";window.history.replaceState({},document.title,window.location.pathname);setTimeout(()=>recovery.remove(),1800);}
-      catch(error){status.textContent=error.message||"Could not update password. Request a new reset link.";status.classList.add("error");btn.disabled=false;btn.textContent="Update password";}
-    });
-  }
 
   // Home registration
   const homeForm = document.getElementById("homeForm");
@@ -222,6 +213,18 @@ function openLandingModal(type, activity) {
 
 // -------------------------------------------------------------------------
 // Event Listeners
+// Open recovery UI only on an SDK-confirmed recovery event, not a query flag.
+function showPasswordRecoveryModal() {
+    if (document.getElementById("sahaayaRecoveryModal")) return;
+    const recovery=document.createElement("div");recovery.id="sahaayaRecoveryModal";recovery.className="modal open";
+    recovery.innerHTML='<div class="modal-backdrop"></div><div class="modal-card"><button class="close" type="button" aria-label="Close">×</button><div class="eyebrow">ACCOUNT RECOVERY</div><h2>Choose a new password.</h2><form class="form" id="newPasswordForm"><div class="field field-wide"><label for="newPassword">New password</label><input required id="newPassword" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></div><button class="btn primary" type="submit">Update password</button><p class="signup-status" id="resetStatus" role="status" aria-live="polite"></p></form></div>';
+    document.body.appendChild(recovery);recovery.querySelector(".close").addEventListener("click",()=>recovery.remove());recovery.querySelector(".modal-backdrop").addEventListener("click",()=>recovery.remove());
+    recovery.querySelector("#newPasswordForm").addEventListener("submit",async event=>{event.preventDefault();const btn=recovery.querySelector('button[type="submit"]'),status=recovery.querySelector("#resetStatus");btn.disabled=true;btn.textContent="Updating…";
+      try{await SahaayaAuth.updatePassword(recovery.querySelector("#newPassword").value);status.textContent="Password updated successfully.";window.history.replaceState({},document.title,window.location.pathname);setTimeout(()=>recovery.remove(),1800);}
+      catch(error){status.textContent=error.message||"Could not update password. Request a new reset link.";status.classList.add("error");btn.disabled=false;btn.textContent="Update password";}
+    });
+  }
+window.addEventListener("sahaaya:password-recovery", showPasswordRecoveryModal);
 // -------------------------------------------------------------------------
 document.querySelectorAll("[data-modal]").forEach(b => {
   b.addEventListener("click", () => openLandingModal(b.dataset.modal));

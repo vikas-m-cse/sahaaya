@@ -10,7 +10,9 @@
  */
 
 const SahaayaAuth = (() => {
-  const CACHED_SESSION_KEY = "sahaaya_cached_session";
+  // Clear the legacy persisted profile; keep UI identity in memory only.
+  let cachedProfile = null;
+  try { localStorage.removeItem("sahaaya_cached_session"); } catch {}
 
   // -----------------------------------------------------------------------
   // Supabase client initialisation
@@ -52,24 +54,11 @@ const SahaayaAuth = (() => {
   // Cached session helpers  (UI-layer session, not authoritative)
   // -----------------------------------------------------------------------
   function getCachedSession() {
-    try {
-      const data = localStorage.getItem(CACHED_SESSION_KEY);
-      return data ? JSON.parse(data) : null;
-    } catch {
-      return null;
-    }
+    return cachedProfile;
   }
 
   function setCachedSession(sessionUser) {
-    try {
-      if (sessionUser) {
-        localStorage.setItem(CACHED_SESSION_KEY, JSON.stringify(sessionUser));
-      } else {
-        localStorage.removeItem(CACHED_SESSION_KEY);
-      }
-    } catch (e) {
-      console.warn("Storage warning:", e);
-    }
+    cachedProfile = sessionUser || null;
   }
 
   // -----------------------------------------------------------------------
@@ -96,14 +85,16 @@ const SahaayaAuth = (() => {
           .select("*")
           .eq("profile_id", userId)
           .single();
-        if (vol) extra.volunteer = vol;
+        if (!vol) return null;
+        extra.volunteer = vol;
       } else if (profile.role === "home") {
         const { data: home } = await sb
           .from("old_age_homes")
           .select("*")
           .eq("profile_id", userId)
           .single();
-        if (home) extra.home = home;
+        if (!home) return null;
+        extra.home = home;
       }
 
       const initials = (profile.full_name || "VO")
@@ -138,16 +129,19 @@ const SahaayaAuth = (() => {
     const sb = _getSupabaseClient();
 
     const cached = getCachedSession();
-    if (!sb) return null;
+    if (!sb) { setCachedSession(null); return null; }
 
     try {
-      const { data: { session }, error } = await sb.auth.getSession();
-      if (error || !session) {
+      // Validate identity with the Auth server before resolving the app role.
+      const { data: { user }, error } = await sb.auth.getUser();
+      if (error || !user) {
         // Clear stale cached identities. A cached client-side persona is never an authenticated session.
         if (cached) setCachedSession(null);
         return null;
       }
-      return await fetchUserProfile(session.user.id);
+      const sessionUser = await fetchUserProfile(user.id);
+      if (!sessionUser) setCachedSession(null);
+      return sessionUser;
     } catch (err) {
       console.warn("Auth getSession error:", err);
       setCachedSession(null);
@@ -181,23 +175,12 @@ const SahaayaAuth = (() => {
     if (!data.user) throw new Error("Registration failed.");
 
     if (data.session) {
-      await sb.from("profiles").upsert({
-        id: data.user.id,
-        full_name: name,
-        email,
-        phone: phone || "",
-        role: "volunteer"
-      });
-
-      await sb.from("volunteers").upsert({
-        profile_id: data.user.id,
-        interests: interests || ["companionship"],
-        availability: availability || ["sun_morning"],
-        preferred_activity_types: [],
-        preferred_area: preferred_area || "Bengaluru"
-      });
-
+      // The auth.users trigger provisions identity and role records.
       const sessionUser = await fetchUserProfile(data.user.id);
+      if (!sessionUser) {
+        await signOutCurrentSession();
+        throw new Error("Account created, but your Sahaaya profile is not ready. Contact support.");
+      }
       return { user: data.user, sessionUser, needsConfirmation: false };
     }
 
@@ -237,26 +220,12 @@ const SahaayaAuth = (() => {
     if (!data.user) throw new Error("Registration failed.");
 
     if (data.session) {
-      await sb.from("profiles").upsert({
-        id: data.user.id,
-        full_name: contactPerson,
-        email,
-        phone: phone || "",
-        role: "home"
-      });
-
-      await sb.from("old_age_homes").upsert({
-        profile_id: data.user.id,
-        name: homeName,
-        description: description || "Senior care residence.",
-        address: address || "Bengaluru",
-        city: city || "Bengaluru",
-        contact_phone: phone || "",
-        resident_capacity: Number(residentCapacity) || null,
-        verification_status: "pending"
-      });
-
+      // The auth.users trigger provisions identity and role records.
       const sessionUser = await fetchUserProfile(data.user.id);
+      if (!sessionUser) {
+        await signOutCurrentSession();
+        throw new Error("Account created, but your Sahaaya profile is not ready. Contact support.");
+      }
       return { user: data.user, sessionUser, needsConfirmation: false };
     }
 

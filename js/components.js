@@ -8,6 +8,12 @@
  */
 
 const SahaayaUI = (() => {
+  // Escape untrusted text interpolated into HTML or quoted HTML attributes.
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+  }
 
   // -----------------------------------------------------------------------
   // TOAST NOTIFICATIONS
@@ -23,7 +29,7 @@ const SahaayaUI = (() => {
 
     const icon = type === "success" ? "✓ " : type === "warning" ? "⚠ " : type === "error" ? "✕ " : "ℹ ";
     toast.className = `sahaaya-toast show toast-${type}`;
-    toast.innerHTML = `<span>${icon}</span> <span>${message}</span>`;
+    toast.innerHTML = `<span>${icon}</span> <span>${escapeHtml(message)}</span>`;
 
     clearTimeout(toast._timeout);
     toast._timeout = setTimeout(() => {
@@ -83,7 +89,7 @@ const SahaayaUI = (() => {
   // -----------------------------------------------------------------------
   function getCategoryBadge(catId) {
     const cat = (SAHAAYA_CONFIG.CATEGORIES || []).find(c => c.id === catId);
-    if (!cat) return `<span class="cat-pill">${catId}</span>`;
+    if (!cat) return `<span class="cat-pill">${escapeHtml(catId)}</span>`;
     return `<span class="cat-pill" style="background-color: ${cat.color}22; color: #174e43; border-color: ${cat.color}88">
       <span>${cat.icon}</span> ${cat.label}
     </span>`;
@@ -105,14 +111,15 @@ const SahaayaUI = (() => {
       verified:  { label: "Verified Partner",     cls: "badge-success" },
       pending:   { label: "Pending Verification", cls: "badge-warning" }
     };
-    const s = map[status] || { label: status, cls: "badge-muted" };
-    return `<span class="badge ${s.cls}">${s.label}</span>`;
+    const s = Object.hasOwn(map, status) ? map[status] : { label: status, cls: "badge-muted" };
+    return `<span class="badge ${s.cls}">${escapeHtml(s.label)}</span>`;
   }
 
   // -----------------------------------------------------------------------
   // Public API
   // -----------------------------------------------------------------------
   return {
+    escapeHtml,
     showToast,
     openModal,
     closeModal,

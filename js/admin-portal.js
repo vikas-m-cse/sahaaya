@@ -99,17 +99,17 @@ document.addEventListener("DOMContentLoaded", async () => {
       card.className = "portal-card admin-verify-card";
       const facts = [["COORDINATOR",home.contact_person || "Not provided"],["CONTACT",home.contact_phone || "Not provided"],["RESIDENT CAPACITY",home.resident_count ? String(home.resident_count) : "Not provided"],["AREA",home.area || "Not provided"]];
       card.innerHTML = `
-        <div class="admin-review-top"><div><span class="admin-review-kicker">CARE HOME APPLICATION</span><h3>${home.name || "Unnamed residence"}</h3><p class="admin-review-location">${[home.area,home.address].filter(Boolean).join(" · ")}</p></div><span class="admin-review-status"><i></i>${documentStage ? "Documents requested" : "Application pending"}</span></div>
-        <div class="admin-review-details">${facts.map(([label,value])=>`<div class="admin-review-detail"><small>${label}</small><strong>${value}</strong></div>`).join("")}</div>
-        <div class="admin-review-description"><small>ABOUT THIS RESIDENCE</small><p>${home.description || "No description provided."}</p></div>
+        <div class="admin-review-top"><div><span class="admin-review-kicker">CARE HOME APPLICATION</span><h3>${SahaayaUI.escapeHtml(home.name || "Unnamed residence")}</h3><p class="admin-review-location">${SahaayaUI.escapeHtml([home.area,home.address].filter(Boolean).join(" · "))}</p></div><span class="admin-review-status"><i></i>${documentStage ? "Documents requested" : "Application pending"}</span></div>
+        <div class="admin-review-details">${facts.map(([label,value])=>`<div class="admin-review-detail"><small>${SahaayaUI.escapeHtml(label)}</small><strong>${SahaayaUI.escapeHtml(value)}</strong></div>`).join("")}</div>
+        <div class="admin-review-description"><small>ABOUT THIS RESIDENCE</small><p>${SahaayaUI.escapeHtml(home.description || "No description provided.")}</p></div>
         ${documentStage ? `
           <div class="admin-trust-evidence"><strong>Submitted documents (${docs.length})</strong>
-            ${docs.length ? docs.map((doc,index)=>`<button type="button" class="admin-evidence-link" data-doc-index="${index}">${doc.label || doc.file_name || "Uploaded document"} <span>View securely ↗</span></button>`).join("") : "<p>No documents uploaded yet.</p>"}
+            ${docs.length ? docs.map((doc,index)=>`<button type="button" class="admin-evidence-link" data-doc-index="${index}">${SahaayaUI.escapeHtml(doc.label || doc.file_name || "Uploaded document")} <span>View securely ↗</span></button>`).join("") : "<p>No documents uploaded yet.</p>"}
             <p>${missing.length ? "Still required: " + missing.map(item=>item[1]).join(", ") : "All required documents are submitted. Inspect them before final approval."}</p>
           </div>
-          <div class="admin-review-footer"><span>Final approval depends on submitted documents, not a compatibility score.</span><div class="admin-verify-actions"><button class="btn-danger btn-sm decline-home-btn" data-home-id="${home.id}">Not approved</button><button class="btn-primary btn-sm final-verify-home-btn" data-home-id="${home.id}" data-name="${home.name || "This home"}" ${missing.length ? "disabled" : ""}>Approve verified home →</button></div></div>
+          <div class="admin-review-footer"><span>Final approval depends on submitted documents, not a compatibility score.</span><div class="admin-verify-actions"><button class="btn-danger btn-sm decline-home-btn" data-home-id="${SahaayaUI.escapeHtml(home.id)}">Not approved</button><button class="btn-primary btn-sm final-verify-home-btn" data-home-id="${SahaayaUI.escapeHtml(home.id)}" data-name="${SahaayaUI.escapeHtml(home.name || "This home")}" ${missing.length ? "disabled" : ""}>Approve verified home →</button></div></div>
         ` : `
-          <div class="admin-review-footer"><span>Review the basic application first. The home can upload documents after this step.</span><div class="admin-verify-actions"><button class="btn-danger btn-sm decline-home-btn" data-home-id="${home.id}">Decline application</button><button class="btn-primary btn-sm request-documents-btn" data-home-id="${home.id}" data-name="${home.name || "This home"}">Accept application · Request documents →</button></div></div>
+          <div class="admin-review-footer"><span>Review the basic application first. The home can upload documents after this step.</span><div class="admin-verify-actions"><button class="btn-danger btn-sm decline-home-btn" data-home-id="${SahaayaUI.escapeHtml(home.id)}">Decline application</button><button class="btn-primary btn-sm request-documents-btn" data-home-id="${SahaayaUI.escapeHtml(home.id)}" data-name="${SahaayaUI.escapeHtml(home.name || "This home")}">Accept application · Request documents →</button></div></div>
         `}
       `;
       grid.appendChild(card);
@@ -159,16 +159,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       const tr = document.createElement("tr");
       tr.innerHTML = `
         <td>
-          <strong>${v.name}</strong><br>
+          <strong>${SahaayaUI.escapeHtml(v.name)}</strong><br>
           <small style="color: var(--portal-muted);">Joined ${new Date(v.created_at).toLocaleDateString()}</small>
         </td>
         <td>
-          ${v.phone}<br>
-          <small style="color: var(--portal-muted);">${v.email}</small>
+          ${SahaayaUI.escapeHtml(v.phone)}<br>
+          <small style="color: var(--portal-muted);">${SahaayaUI.escapeHtml(v.email)}</small>
         </td>
         <td>
           <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-            ${(profile.interests || []).map(i => `<span class="cat-pill" style="font-size: 10px; padding: 2px 6px;">${i}</span>`).join("") || "General"}
+            ${(profile.interests || []).map(i => `<span class="cat-pill" style="font-size: 10px; padding: 2px 6px;">${SahaayaUI.escapeHtml(i)}</span>`).join("") || "General"}
           </div>
         </td>
         <td>
@@ -195,17 +195,17 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       const tr = document.createElement("tr");
       tr.innerHTML = `
-        <td><strong>${volunteer.name}</strong></td>
+        <td><strong>${SahaayaUI.escapeHtml(volunteer.name)}</strong></td>
         <td>
-          <strong>${opp?.title || "Requirement"}</strong><br>
-          <small style="color: var(--portal-muted);">${home.name}</small>
+          <strong>${SahaayaUI.escapeHtml(opp?.title || "Requirement")}</strong><br>
+          <small style="color: var(--portal-muted);">${SahaayaUI.escapeHtml(home.name)}</small>
         </td>
         <td>
-          <span class="match-pill match-high" style="font-size: 10px;">★ ${app.match_score}%</span>
+          <span class="match-pill match-high" style="font-size: 10px;">★ ${SahaayaUI.escapeHtml(app.match_score)}%</span>
         </td>
         <td>${SahaayaUI.getStatusBadge(app.status)}</td>
         <td><small>${new Date(app.applied_at).toLocaleDateString()}</small></td>
-        <td><small style="color: var(--portal-muted);">${app.coordinator_note || "—"}</small></td>
+        <td><small style="color: var(--portal-muted);">${SahaayaUI.escapeHtml(app.coordinator_note || "—")}</small></td>
       `;
       tbody.appendChild(tr);
     });
@@ -220,12 +220,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       const tr = document.createElement("tr");
       tr.innerHTML = `
         <td>
-          <strong>${home.name}</strong><br>
-          <small style="color: var(--portal-muted);">${home.area}</small>
+          <strong>${SahaayaUI.escapeHtml(home.name)}</strong><br>
+          <small style="color: var(--portal-muted);">${SahaayaUI.escapeHtml(home.area)}</small>
         </td>
-        <td><code>${home.registration_number}</code></td>
-        <td>${home.contact_person}</td>
-        <td>${home.resident_count ? `${home.resident_count} capacity` : "Not provided"}</td>
+        <td><code>${SahaayaUI.escapeHtml(home.registration_number)}</code></td>
+        <td>${SahaayaUI.escapeHtml(home.contact_person)}</td>
+        <td>${home.resident_count ? `${SahaayaUI.escapeHtml(home.resident_count)} capacity` : "Not provided"}</td>
         <td>${SahaayaUI.getStatusBadge(home.verification_status)}</td>
         <td>
           <span style="font-size: 12px; color: var(--portal-muted);">
