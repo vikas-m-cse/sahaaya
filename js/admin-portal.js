@@ -7,6 +7,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   const session = await SahaayaAuth.checkAuthGuard("admin");
   if (!session) return;
 
+  // Render the authenticated administrator, not the static demo persona.
+  const adminName = document.getElementById("adminName");
+  const adminAvatar = document.getElementById("adminAvatar");
+  if (adminName) adminName.textContent = session.name || "Administrator";
+  if (adminAvatar) adminAvatar.textContent = session.avatar_initials || "AD";
+
   // DOM References
   const logoutBtn = document.getElementById("logoutBtn");
   const exportReportBtn = document.getElementById("exportReportBtn");

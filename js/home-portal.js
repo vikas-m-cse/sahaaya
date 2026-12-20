@@ -589,7 +589,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       title: "Chat with volunteer",
       subtitle: "Messages are saved to this application and remain available later.",
       bodyHtml: '<div class="chat-context" id="applicationChatContext"></div><div class="chat-container"><div class="chat-messages" id="applicationChatMessages" aria-live="polite"><p class="chat-empty">Loading conversation…</p></div></div>',
-      footerHtml: '<div class="chat-input-bar"><textarea id="applicationChatInput" rows="2" maxlength="4000" placeholder="Write a message…" aria-label="Your message"></textarea><button class="btn-primary" id="applicationChatSend">Send</button></div>'
+      footerHtml: '<div class="chat-input-bar"><textarea id="applicationChatInput" rows="2" maxlength="4000" placeholder="Write a message…" aria-label="Your message"></textarea><button class="btn-primary" id="applicationChatSend" disabled>Loading…</button></div>'
     });
 
     const context = document.getElementById("applicationChatContext");
@@ -633,15 +633,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     const refresh = async (showError = false) => {
       try {
         const messages = await SahaayaDB.getApplicationMessages(app.id);
-        if (document.getElementById("applicationChatMessages")) renderMessages(messages);
+        if (document.getElementById("applicationChatMessages") === list) renderMessages(messages);
       } catch (error) {
         if (showError) SahaayaUI.showToast(error.message || "Could not load chat.", "error");
       }
     };
-    await refresh(true);
-
+    // Capture the controls before the network request and prevent clicks until
+    // the initial fetch and send handler are ready. A reopened modal is distinct.
     const input = document.getElementById("applicationChatInput");
     const send = document.getElementById("applicationChatSend");
+    await refresh(true);
+    if (document.getElementById("applicationChatMessages") !== list ||
+        !document.getElementById("sahaayaSharedModal")?.classList.contains("open")) return;
     const sendMessage = async () => {
       const message = input.value.trim();
       if (!message || send.disabled) return;
@@ -671,6 +674,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     });
 
+    send.disabled = false;
+    send.textContent = "Send";
     activeChatPoll = setInterval(() => {
       const modal = document.getElementById("sahaayaSharedModal");
       if (!modal || !modal.classList.contains("open") || !document.getElementById("applicationChatMessages")) {

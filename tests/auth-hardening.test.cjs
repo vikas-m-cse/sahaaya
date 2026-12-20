@@ -93,3 +93,34 @@ test("runtime only emits password recovery for the SDK recovery event with a ses
   listener("PASSWORD_RECOVERY", {});
   assert.deepEqual(events, ["sahaaya:password-recovery"]);
 });
+
+test("all entry points use the bundled Supabase client rather than an external SDK script", () => {
+  for (const file of ["index.html", "volunteer/index.html", "home/index.html", "admin/index.html"]) {
+    const html = source(file);
+    assert.match(html, /type="module" src="\/js\/supabase-runtime\.js"/);
+    assert.doesNotMatch(html, /cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js/);
+  }
+});
+test("admin header displays the current authenticated account", async () => {
+  let init;
+  const name = { textContent: "" }, avatar = { textContent: "" };
+  const stop = new Error("stop after header");
+  const document = {
+    addEventListener(event, handler) { if (event === "DOMContentLoaded") init = handler; },
+    getElementById(id) {
+      if (id === "adminName") return name;
+      if (id === "adminAvatar") return avatar;
+      throw stop;
+    }
+  };
+  const SahaayaAuth = {
+    async checkAuthGuard(role) {
+      assert.equal(role, "admin");
+      return { role, name: "Test Administrator", avatar_initials: "TA" };
+    }
+  };
+  vm.runInNewContext(source("js/admin-portal.js"), { document, SahaayaAuth });
+  await assert.rejects(init(), error => error === stop);
+  assert.equal(name.textContent, "Test Administrator");
+  assert.equal(avatar.textContent, "TA");
+});

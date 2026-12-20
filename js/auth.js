@@ -5,8 +5,8 @@
  * This is a plain-script IIFE (no ES module imports) so it works
  * consistently in all portal pages served without a build step.
  *
- * Supabase is loaded via CDN <script> tag in each HTML page,
- * exposing the global `window.supabase` (from the CDN UMD build).
+ * Supabase is initialized by the bundled js/supabase-runtime.js module,
+ * using the dependency version in package-lock.json.
  */
 
 const SahaayaAuth = (() => {
@@ -17,22 +17,9 @@ const SahaayaAuth = (() => {
   // -----------------------------------------------------------------------
   // Supabase client initialisation
   // -----------------------------------------------------------------------
-  // Read credentials stored by the HTML page (must be set before this script)
-  // We expose them through a global object set by the CDN build, or fall back
-  // to null so all auth methods gracefully degrade to demo-only mode.
+  // The bundled runtime is the sole Supabase client initializer.
   function _getSupabaseClient() {
-    if (window._supabaseClient) return window._supabaseClient;
-
-    const url  = window.SAHAAYA_SUPABASE_URL  || null;
-    const key  = window.SAHAAYA_SUPABASE_KEY  || null;
-
-    if (url && key && window.supabase && typeof window.supabase.createClient === "function") {
-      window._supabaseClient = window.supabase.createClient(url, key);
-    } else {
-      window._supabaseClient = null;
-    }
-
-    return window._supabaseClient;
+    return window._supabaseClient || null;
   }
 
   // -----------------------------------------------------------------------

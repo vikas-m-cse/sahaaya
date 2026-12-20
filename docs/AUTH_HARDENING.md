@@ -26,6 +26,12 @@ This is a security patch for review, not a completed production security audit.
 - Password recovery opens the form on a Supabase PASSWORD_RECOVERY event, not
   merely on a URL query parameter. Several unescaped HTML interpolation sites
   in the landing page, portals and shared UI formatters are fixed.
+- All four application entry points use only the bundled, lockfile-controlled
+  Supabase client. The redundant remote SDK script and fallback initializer
+  were removed. The admin header now uses the authenticated account identity.
+- Both chat portals keep Send disabled until initial conversation loading
+  completes and their event handlers are ready; stale modal loads cannot
+  overwrite a reopened conversation.
 
 ## Deploy safely
 
@@ -82,7 +88,7 @@ The expanded SQL regression passed: identity updates and invalid role grants
 were blocked; legitimate profile edits, administrative review, evidence-gated
 verification, volunteer application, participant chat, host attendance, and
 verified-address email queuing worked. All fixture changes were rolled back.
-Seven JavaScript tests and the Vite production build also passed. The build
+Nine JavaScript tests and the Vite production build also passed. The build
 was exercised with a synthetic public configuration; no live app credentials
 or hosted database were used. Classic script bundling warnings are expected:
 the Vite plugin copies those source scripts into dist.
@@ -122,12 +128,49 @@ was removed; Auth users, identities, sessions, profiles, volunteers, storage
 metadata and email outbox were verified empty. No production credentials or
 user data were copied to staging.
 
+## Browser staging verification
+
+The Vite production build was configured with the staging publishable key and
+tested with isolated Chromium browser contexts, one for each application role.
+Requests to third-party asset hosts were blocked during testing; only the
+local app and staging Supabase API were allowed. This verifies functionality,
+not external artwork, fonts, or public deployment routing.
+
+- A recovery URL query flag alone did not open the password form.
+- Unauthenticated access to the admin route was rejected even with a forged
+  legacy cached profile. The real volunteer, home and admin logins opened
+  the correct portals; a volunteer could not navigate into the admin portal.
+- A pending care home could not upload until the admin accepted its initial
+  application. Three small synthetic files were uploaded using the real
+  Storage API, saved as distinct evidence objects, and reviewed by the admin.
+  A volunteer could not obtain a signed URL; the admin's signed URL returned
+  the actual file bytes. Final verification succeeded only after evidence.
+- A verified home published an activity, a volunteer applied, and the
+  coordinator approved the application in the portal UI.
+- Initial browser testing found a hardcoded admin header identity and a
+  race where a quick chat-send click was lost before the initial fetch
+  finished. Both were fixed. The rebuilt frontend passed the targeted
+  browser retest: correct admin name/initials, two-way chat, attendance
+  credited by the home and visible in the volunteer service log, and logout
+  preventing protected-route re-entry. No page runtime errors were captured
+  in the retest.
+- A genuine volunteer self-service signup created the expected profile and
+  awaited confirmation; an unconfirmed password login was correctly rejected.
+  Recovery-email delivery was not verified; the reset request was rejected
+  for the supplied test address.
+- All synthetic activity, application, chat, attendance, email-queue and
+  verification-file fixtures were removed. The staging-only, fixture-scoped
+  Storage cleanup policy was dropped; no such policy is part of the patch.
+
 ## Limits and follow-up
 
-- The hosted SQL and SDK smoke tests are not a full browser end-to-end test.
-  Real self-service email confirmation, password reset delivery, storage
-  upload/download and outbound email delivery still need a staging browser
-  test with an authorized test mailbox and deployment.
+- Actual mailbox receipt and click-through for signup and password reset,
+  reset password change, outbound operational email delivery, and deployed
+  redirect allowlists remain to be verified with an authorized test mailbox
+  and an accessible staging frontend. No production deployment was made.
+- External artwork/fonts and the landing page's other third-party resources
+  were not verified in the restricted browser run. Consider self-hosting
+  external assets and reviewing all external scripts before production.
 - Inspect missing or inconsistent role-specific records before release; do not
   infer privileged roles from editable Auth metadata. Reconcile the approved
   administrator list and actual schema, grants, email configuration,
