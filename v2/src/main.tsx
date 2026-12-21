@@ -1,0 +1,26 @@
+import React,{lazy,Suspense} from 'react';
+import {createRoot} from 'react-dom/client';
+import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
+import {HashRouter,Routes,Route,Navigate} from 'react-router-dom';
+import {AuthProvider,AuthPage,RequireRole,useAuth} from './auth';
+import {ToastProvider,Skeleton} from './ui';
+import {Landing} from './landing';
+import {Shell} from './shell';
+const VolunteerOverview=lazy(()=>import('./volunteer').then(m=>({default:m.VolunteerOverview})));
+const VolunteerDiscover=lazy(()=>import('./volunteer').then(m=>({default:m.VolunteerDiscover})));
+const VolunteerApplications=lazy(()=>import('./volunteer').then(m=>({default:m.VolunteerApplications})));
+const VolunteerImpact=lazy(()=>import('./volunteer').then(m=>({default:m.VolunteerImpact})));
+const VolunteerSettings=lazy(()=>import('./volunteer').then(m=>({default:m.VolunteerSettings})));
+const HomeOverview=lazy(()=>import('./home').then(m=>({default:m.HomeOverview})));
+const HomeActivities=lazy(()=>import('./home').then(m=>({default:m.HomeActivities})));
+const HomeVolunteers=lazy(()=>import('./home').then(m=>({default:m.HomeVolunteers})));
+const HomeVerification=lazy(()=>import('./home').then(m=>({default:m.HomeVerification})));
+const HomeSettings=lazy(()=>import('./home').then(m=>({default:m.HomeSettings})));
+const AdminOverview=lazy(()=>import('./admin').then(m=>({default:m.AdminOverview})));
+const AdminHomes=lazy(()=>import('./admin').then(m=>({default:m.AdminHomes})));
+const AdminPeople=lazy(()=>import('./admin').then(m=>({default:m.AdminPeople})));
+const AdminActivities=lazy(()=>import('./admin').then(m=>({default:m.AdminActivities})));
+import './styles.css';
+const qc=new QueryClient({defaultOptions:{queries:{staleTime:30000,gcTime:300000,retry:1,refetchOnWindowFocus:true}}});
+function App(){const auth=useAuth();if(auth.recovering)return <AuthPage/>;if(auth.loading&&/access_token=|[?&]code=/.test(location.href))return <div className="auth-loading"><Skeleton count={1}/></div>;return <Suspense fallback={<div className="auth-loading"><Skeleton count={2}/></div>}><Routes><Route path="/" element={<Landing/>}/><Route path="/login" element={<AuthPage/>}/><Route path="/join" element={<AuthPage mode="join"/>}/><Route path="/register-home" element={<AuthPage mode="home"/>}/><Route path="/reset" element={<AuthPage mode="reset"/>}/><Route path="/volunteer" element={<RequireRole role="volunteer"><Shell role="volunteer"/></RequireRole>}><Route index element={<VolunteerOverview/>}/><Route path="discover" element={<VolunteerDiscover/>}/><Route path="applications" element={<VolunteerApplications key="applications"/>}/><Route path="schedule" element={<VolunteerApplications key="schedule" schedule/>}/><Route path="impact" element={<VolunteerImpact/>}/><Route path="profile" element={<VolunteerSettings/>}/></Route><Route path="/home" element={<RequireRole role="home"><Shell role="home"/></RequireRole>}><Route index element={<HomeOverview/>}/><Route path="activities" element={<HomeActivities/>}/><Route path="applications" element={<HomeVolunteers/>}/><Route path="verification" element={<HomeVerification/>}/><Route path="profile" element={<HomeSettings/>}/></Route><Route path="/admin" element={<RequireRole role="admin"><Shell role="admin"/></RequireRole>}><Route index element={<AdminOverview/>}/><Route path="homes" element={<AdminHomes/>}/><Route path="users" element={<AdminPeople/>}/><Route path="activities" element={<AdminActivities/>}/></Route><Route path="*" element={<Navigate to="/" replace/>}/></Routes></Suspense>}
+createRoot(document.getElementById('root')!).render(<React.StrictMode><QueryClientProvider client={qc}><HashRouter><ToastProvider><AuthProvider><App/></AuthProvider></ToastProvider></HashRouter></QueryClientProvider></React.StrictMode>);

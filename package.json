@@ -7,12 +7,25 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test:supabase": "node test-supabase-connection.js"
+    "test:supabase": "node test-supabase-connection.js",
+    "typecheck:v2": "tsc -p v2/tsconfig.json",
+    "test": "node --test tests/*.test.cjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.49.1"
+    "@hookform/resolvers": "3.9.1",
+    "@supabase/supabase-js": "^2.49.1",
+    "@tanstack/react-query": "5.62.0",
+    "lucide-react": "0.468.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-hook-form": "7.54.2",
+    "react-router-dom": "6.28.0",
+    "zod": "3.24.1"
   },
   "devDependencies": {
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "typescript": "5.7.2",
     "vite": "^5.4.14"
   }
 }
