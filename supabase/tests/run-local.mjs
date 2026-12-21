@@ -67,6 +67,7 @@ try {
     await run('supabase/migrations/'+f)
   }
   await run('supabase/tests/auth_hardening.sql')
+  await run('supabase/tests/v2_storage_policy.sql')
   const { count } = (await db.query('SELECT count(*) FROM auth.users')).rows[0]
   if (Number(count) !== 0) throw new Error('Regression fixtures were not rolled back')
   console.log('Fixtures remaining after rollback:', count)

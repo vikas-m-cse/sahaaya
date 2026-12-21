@@ -43,7 +43,9 @@ as appropriate. No new paid service is required for the preview.
 - Administrator: review homes, request documents, approve or reject after
   verification, browse people and activities.
 - Documents remain in the private storage bucket; authorized signed links
-  expire after 60 seconds.
+  expire after 60 seconds. Own unreferenced uploads can be removed during
+  document review; sequential cleanup of synthetic staging metadata was
+  verified using the authenticated Storage API. Submitted paths remain protected.
 - Migration 202612210003 adds a SECURITY INVOKER transactional attendance RPC.
   Host ownership, status, and start time are checked; duplicate requests do
   not add hours twice. The existing v1 paths are unchanged. SQL regression
