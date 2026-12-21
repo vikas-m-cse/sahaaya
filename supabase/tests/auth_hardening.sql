@@ -201,7 +201,7 @@ SELECT set_config('request.jwt.claim.sub', 'cbe5ad46-9d1c-4def-8e5c-000000000002
 SELECT set_config('request.jwt.claims', '{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000002","role":"authenticated"}', true);
 INSERT INTO public.activities (id, home_id, title, description, activity_type, date, start_time, end_time, volunteers_required)
 VALUES ('cbe5ad46-9d1c-4def-8e5c-000000000005', sahaaya_private.get_user_home_id(),
-  'Regression activity', 'Synthetic fixture', 'music', CURRENT_DATE, '10:00', '12:00', 2);
+  'Regression activity', 'Synthetic fixture', 'music', CURRENT_DATE + 1, '10:00', '12:00', 2);
 RESET ROLE;
 
 SET LOCAL ROLE authenticated;
@@ -292,4 +292,110 @@ BEGIN
 END
 $$;
 
+-- Dynamic catalog: public reads show only verified/public data, real capacity,
+-- and aggregate attendance. Browser roles cannot modify the projection.
+SET LOCAL ROLE anon;
+DO $$
+DECLARE c jsonb;
+BEGIN
+  SELECT to_jsonb(s) INTO c FROM public.site_catalog s;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(c->'opportunities') a
+    WHERE a->>'id'='cbe5ad46-9d1c-4def-8e5c-000000000005' AND (a->>'spots_filled')::int=1)
+    OR (c->'stats'->>'volunteer_hours')::numeric < 2
+    OR (c->'stats'->>'completed_moments')::int < 1 THEN
+    RAISE EXCEPTION 'Public catalog did not reflect approved application/attendance';
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(c->'homes') h
+    WHERE h ?| ARRAY['profile_id','contact_phone','address','verification_documents','verification_checks'])
+    OR EXISTS (SELECT 1 FROM jsonb_array_elements(c->'opportunities') a
+    WHERE a ?| ARRAY['volunteer_id','profile_id','email','contact_phone']) THEN
+    RAISE EXCEPTION 'Public catalog exposes private fields';
+  END IF;
+  BEGIN
+    UPDATE public.site_catalog SET stats='{}';
+    RAISE EXCEPTION 'Anonymous user changed public statistics';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+
+-- Only the actual volunteer may edit private contact details or submit feedback.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','cbe5ad46-9d1c-4def-8e5c-000000000003',true);
+SELECT set_config('request.jwt.claims','{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000003","role":"authenticated"}',true);
+INSERT INTO public.volunteer_private_details(profile_id,emergency_contact) VALUES(auth.uid(),'Synthetic private contact');
+UPDATE public.volunteers SET bio='Synthetic bio' WHERE profile_id=auth.uid();
+DO $$
+BEGIN
+  INSERT INTO public.feedback(activity_id,volunteer_id,home_id,rating,comment)
+  SELECT a.id,sahaaya_private.get_user_volunteer_id(),a.home_id,5,'Synthetic feedback'
+  FROM public.activities a WHERE a.id='cbe5ad46-9d1c-4def-8e5c-000000000005';
+  IF NOT FOUND THEN RAISE EXCEPTION 'Attended volunteer could not submit feedback'; END IF;
+  BEGIN
+    INSERT INTO public.feedback(activity_id,volunteer_id,home_id,rating,comment)
+    SELECT a.id,sahaaya_private.get_user_volunteer_id(),a.home_id,4,'Duplicate'
+    FROM public.activities a WHERE a.id='cbe5ad46-9d1c-4def-8e5c-000000000005';
+    RAISE EXCEPTION 'Duplicate feedback allowed';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','cbe5ad46-9d1c-4def-8e5c-000000000004',true);
+SELECT set_config('request.jwt.claims','{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000004","role":"authenticated"}',true);
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.volunteer_private_details WHERE profile_id='cbe5ad46-9d1c-4def-8e5c-000000000003')
+    OR EXISTS (SELECT 1 FROM public.feedback WHERE activity_id='cbe5ad46-9d1c-4def-8e5c-000000000005') THEN
+    RAISE EXCEPTION 'Unrelated volunteer can read private details or feedback';
+  END IF;
+  BEGIN
+    INSERT INTO public.feedback(activity_id,volunteer_id,home_id,rating,comment)
+      SELECT a.id,sahaaya_private.get_user_volunteer_id(),a.home_id,5,'Unauthorized feedback'
+      FROM public.activities a WHERE a.id='cbe5ad46-9d1c-4def-8e5c-000000000005';
+    RAISE EXCEPTION 'Non-attending volunteer submitted feedback';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','cbe5ad46-9d1c-4def-8e5c-000000000002',true);
+SELECT set_config('request.jwt.claims','{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000002","role":"authenticated"}',true);
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.feedback WHERE activity_id='cbe5ad46-9d1c-4def-8e5c-000000000005') THEN
+    RAISE EXCEPTION 'Host cannot see feedback';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.volunteer_private_details) THEN RAISE EXCEPTION 'Host can see private emergency contact'; END IF;
+END $$;
+RESET ROLE;
+-- Verify authoritative duration/capacity. The host can update the real schedule,
+-- but cannot cut capacity below already approved volunteers.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','cbe5ad46-9d1c-4def-8e5c-000000000002',true);
+SELECT set_config('request.jwt.claims','{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000002","role":"authenticated"}',true);
+UPDATE public.activities SET end_time='11:30',duration_hours=9 WHERE id='cbe5ad46-9d1c-4def-8e5c-000000000005';
+DO $$ BEGIN
+  IF (SELECT duration_hours FROM public.activities WHERE id='cbe5ad46-9d1c-4def-8e5c-000000000005') <> 1.5 THEN
+    RAISE EXCEPTION 'Duration is not derived from actual times';
+  END IF;
+  BEGIN
+    UPDATE public.activities SET end_time='09:00' WHERE id='cbe5ad46-9d1c-4def-8e5c-000000000005';
+    RAISE EXCEPTION 'Invalid schedule accepted';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  UPDATE public.activities SET volunteers_required=1 WHERE id='cbe5ad46-9d1c-4def-8e5c-000000000005';
+END $$;
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','cbe5ad46-9d1c-4def-8e5c-000000000004',true);
+SELECT set_config('request.jwt.claims','{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000004","role":"authenticated"}',true);
+DO $$ BEGIN
+  BEGIN
+    INSERT INTO public.applications(activity_id,volunteer_id) VALUES
+      ('cbe5ad46-9d1c-4def-8e5c-000000000005',sahaaya_private.get_user_volunteer_id());
+    RAISE EXCEPTION 'Full activity allowed new application';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+END $$;
+RESET ROLE;
 ROLLBACK;

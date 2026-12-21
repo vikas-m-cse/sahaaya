@@ -989,3 +989,9 @@ a,
 @media (hover:none), (pointer:coarse) {
   html, body, body * { cursor: auto; }
 }
+
+/* Readable, honest loading/empty/error states for the live public catalog. */
+.catalog-state{grid-column:1/-1;padding:28px 0;color:inherit;line-height:1.6}
+.experience-action:disabled{opacity:.55;cursor:not-allowed!important;pointer-events:none!important}
+.fit-mini[hidden]{display:none!important}
+.filter-row{flex-wrap:wrap}

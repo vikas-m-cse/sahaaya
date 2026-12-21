@@ -33,6 +33,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // -----------------------------------------------------------------------
   let currentProfile        = null;
   let allOpportunities      = [];
+  let liveOpportunityIds = new Set();
   let userApplications      = [];
   let userAttendance        = [];
   let allHomes              = [];
@@ -64,16 +65,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   async function loadData() {
     currentProfile = await SahaayaDB.getVolunteerProfileByUserId(session.id);
 
-    if (!currentProfile) {
-      currentProfile = await SahaayaDB.updateVolunteerProfile(session.id, {
-        bio: "Passionate community volunteer.",
-        interests: ["companionship", "recreation"],
-        availability: ["sun_morning", "sat_evening"]
-      });
-    }
+    if (!currentProfile) throw new Error("Your volunteer profile is missing. Contact Sahaaya support.");
 
     allHomes         = await SahaayaDB.getHomes();
-    allOpportunities = await SahaayaDB.getOpportunities({ status: SAHAAYA_CONFIG.OPPORTUNITY_STATUS.OPEN });
+    allOpportunities = await SahaayaDB.getOpportunities({ status: SAHAAYA_CONFIG.OPPORTUNITY_STATUS.OPEN, publicAvailability:true });
+    liveOpportunityIds = new Set(allOpportunities.map(o=>o.id));
     userApplications = await SahaayaDB.getApplications({ volunteer_id: session.id });
     userAttendance   = await SahaayaDB.getAttendanceHistoryByVolunteer(session.id);
 
@@ -103,11 +99,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Resume the activity selected on the landing page after authentication.
     const requestedActivity = new URLSearchParams(window.location.search).get("activity");
     if (requestedActivity) {
-      const requested = requestedActivity.trim().toLowerCase();
-      const match = allOpportunities.find(opp =>
-        (opp.title || "").toLowerCase().includes(requested) ||
-        requested.includes((opp.title || "").toLowerCase())
-      );
+      const match = allOpportunities.find(opp => opp.id === requestedActivity && liveOpportunityIds.has(opp.id));
       if (match) {
         switchTab("discover");
         openApplyModal(match.id);
@@ -137,7 +129,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     setTextSafe("kpiCompleted",    completedCount);
     setTextSafe("kpiUpcoming",     upcomingCount);
     setTextSafe("kpiPendingApps",  pendingCount);
-    setTextSafe("countOpportunities", allOpportunities.length);
+    setTextSafe("countOpportunities", liveOpportunityIds.size);
     setTextSafe("countSchedule",      upcomingCount);
     setTextSafe("countApplications",  userApplications.length);
     setTextSafe("countAttendance",    userAttendance.length);
@@ -156,11 +148,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!grid) return;
     grid.innerHTML = "";
 
-    let filtered = allOpportunities;
+    let filtered = allOpportunities.filter(o => liveOpportunityIds.has(o.id));
     if (selectedCategoryFilter !== "all") {
-      filtered = allOpportunities.filter(o => o.category === selectedCategoryFilter);
+      filtered = filtered.filter(o => o.category === selectedCategoryFilter);
     }
 
+    setTextSafe("discoverLiveCount",filtered.length);
     if (filtered.length === 0) {
       grid.innerHTML = `
         <div class="empty-state" style="grid-column: 1 / -1;">
@@ -178,7 +171,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const match   = SahaayaMatching.calculateMatch(currentProfile, opp);
       const home    = allHomes.find(h => h.id === opp.home_id) || { name: "Community Senior Home", area: "Bengaluru" };
       const applied = userApplications.find(a =>
-        a.opportunity_id === opp.id && (a.status === "applied" || a.status === "approved")
+        a.opportunity_id === opp.id
       );
       return { opp, match, home, applied };
     });
@@ -215,10 +208,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             applied
               ? (applied.status === "approved"
                 ? `<button class="btn-secondary btn-sm view-schedule-btn" data-opp-id="${SahaayaUI.escapeHtml(opp.id)}">View schedule & directions ↗</button>`
-                : `<span class="badge badge-warning">Application in Review</span>`)
-              : match.eligible
+                : SahaayaUI.getStatusBadge(applied.status))
+              : match.eligible && spotsLeft > 0
                 ? `<button class="btn-primary apply-btn" data-opp-id="${SahaayaUI.escapeHtml(opp.id)}">I can show up <span>↗</span></button>`
-                : `<span class="badge badge-warning" title="${SahaayaUI.escapeHtml((match.hardStops || []).join(" "))}">Cannot apply · ${SahaayaUI.escapeHtml((match.hardStops && match.hardStops[0]) || "Safety requirement")}</span>`
+                : `<span class="badge badge-warning" title="${SahaayaUI.escapeHtml((match.hardStops || []).join(" "))}">Cannot apply · ${SahaayaUI.escapeHtml((match.hardStops && match.hardStops[0]) || (spotsLeft===0 ? "No spots remaining" : "Safety requirement"))}</span>`
           }
         </div>
       `;
@@ -263,6 +256,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!opp) return;
     const home  = allHomes.find(h => h.id === opp.home_id) || { name: "Partner Senior Home", address: "Bengaluru" };
     const match = SahaayaMatching.calculateMatch(currentProfile, opp);
+    if (!liveOpportunityIds.has(opp.id) || (opp.spots_needed || 0) <= (opp.spots_filled || 0)) {
+      SahaayaUI.showToast("This activity is no longer accepting applications.","warning");return;
+    }
+    if (userApplications.some(a=>a.opportunity_id===opp.id)) {SahaayaUI.showToast("You already have an application for this activity.","info");return;}
     if (!match.eligible) {
       SahaayaUI.showToast(match.hardStops[0] || "This activity cannot be applied to right now.", "warning");
       return;
@@ -314,7 +311,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // 7.5. Hero Recommendation — powered by the transparent matching engine
   // -----------------------------------------------------------------------
   function renderHeroRecommendation() {
-    const matches = allOpportunities.map(opp => ({
+    const matches = allOpportunities.filter(o=>liveOpportunityIds.has(o.id) && o.spots_needed > o.spots_filled).map(opp => ({
       opp,
       match: SahaayaMatching.calculateMatch(currentProfile, opp),
       home: allHomes.find(h => h.id === opp.home_id) || { name: "Partner Senior Home", area: "Bengaluru" }
@@ -322,7 +319,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const best = matches[0];
     setTextSafe("heroMatchCount", matches.length);
-    if (!best) return;
+    if (!best) {
+      setTextSafe("heroOppTitle","No upcoming matches yet");
+      setTextSafe("heroOppHome","");
+      setTextSafe("heroOppDescription","Check back when verified homes publish new activities.");
+      setTextSafe("heroOppScore","—");setTextSafe("heroOppTime","");setTextSafe("heroNextWindow","No upcoming opening");
+      setTextSafe("heroFitLabel","YOUR PREFERENCES");return;
+    }
 
     const { opp, match, home } = best;
     setTextSafe("heroOppTitle", opp.title || "A moment worth showing up for");
@@ -662,15 +665,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         SahaayaUI.showToast("Please enter your thoughts before submitting.", "warning");
         return;
       }
-      await SahaayaDB.submitFeedback({
-        opportunity_id: oppId,
-        from_user_id: session.id,
-        role_type: "volunteer_to_home",
-        rating,
-        comments
-      });
-      SahaayaUI.closeModal();
-      SahaayaUI.showToast("Thank you! Your feedback has been recorded.", "success");
+      const btn = document.getElementById("fbSubmit");
+      btn.disabled = true;
+      try {
+        await SahaayaDB.submitFeedback({opportunity_id:oppId,from_user_id:session.id,rating,comments});
+        SahaayaUI.closeModal();
+        SahaayaUI.showToast("Thank you! Your feedback has been recorded.", "success");
+      } catch (error) {
+        SahaayaUI.showToast(error.message || "Could not save feedback.", "error");
+      } finally { btn.disabled=false; }
     });
   }
 
@@ -739,7 +742,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
         SahaayaUI.closeModal();
         SahaayaUI.showToast("Your preferences have been saved.", "success");
-        renderOpportunities();
+        renderKPIs();renderOpportunities();renderHeroRecommendation();renderProfileForm();
       } catch (err) {
         if (saveButton) { saveButton.disabled = false; saveButton.textContent = "Save preferences"; }
         SahaayaUI.showToast(err.message || "Could not save your preferences. Please try again.", "warning");
@@ -756,7 +759,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   function renderProfileForm() {
     setInputSafe("profName",      session.name);
     setInputSafe("profEmail",     session.email);
-    setInputSafe("profPhone",     session.phone || "+91 98450 12345");
+    setInputSafe("profPhone",     session.phone || "");
+    setInputSafe("profPreferredArea", currentProfile.preferred_area || "");
     setInputSafe("profEmergency", currentProfile.emergency_contact || "");
     setInputSafe("profBio",       currentProfile.bio || "");
 
@@ -816,6 +820,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         phone: updatedPhone,
         bio: document.getElementById("profBio")?.value.trim() || "",
         emergency_contact: emergencyInput?.value.trim() || "",
+        preferred_area: document.getElementById("profPreferredArea")?.value.trim() || "",
         interests: Array.from(document.querySelectorAll("input[name='interest']:checked")).map(cb => cb.value),
         availability: Array.from(document.querySelectorAll("input[name='availability']:checked")).map(cb => cb.value)
       });
@@ -823,11 +828,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       session.name = updatedName;
       session.phone = updatedPhone;
       if (userName) userName.textContent = updatedName;
-      if (userAvatar) userAvatar.textContent = updatedName.split(/\\s+/).map(part => part[0]).join("").slice(0, 2).toUpperCase();
+      if (userAvatar) userAvatar.textContent = updatedName.split(/\s+/).map(part => part[0]).join("").slice(0, 2).toUpperCase();
       if (welcomeGreeting) welcomeGreeting.textContent = `Welcome back, ${updatedName.split(" ")[0]} 👋`;
 
       SahaayaUI.showToast("Profile updated successfully.", "success");
-      renderOpportunities();
+      renderKPIs();renderOpportunities();renderHeroRecommendation();renderProfileForm();
     } catch (err) {
       console.error("Sahaaya profile save failed:", err);
       SahaayaUI.showToast(err?.message || "Could not save your profile. Please try again.", "warning");
@@ -850,5 +855,5 @@ document.addEventListener("DOMContentLoaded", async () => {
   // -----------------------------------------------------------------------
   // 15. Initial Load
   // -----------------------------------------------------------------------
-  await loadData();
+  try { await loadData(); } catch(error) { SahaayaUI.showToast(error.message || "Could not load your portal. Refresh to retry.", "error"); }
 });

@@ -12,7 +12,7 @@ const legacyModal   = document.getElementById("modal");
 const legacyContent = document.getElementById("modalContent");
 
 function showLandingToast(msg, type) {
-  if (window.SahaayaUI) {
+  if (typeof SahaayaUI !== "undefined") {
     SahaayaUI.showToast(msg, type || "info");
   } else {
     const toast = document.getElementById("toast");
@@ -39,7 +39,7 @@ function openLandingModal(type, activity) {
           <div class="field field-wide"><label for="joinPhone">Mobile number</label><div class="signup-phone-row"><select id="joinCountryCode" aria-label="Country calling code"><option value="+91" selected>India +91</option><option value="+1">USA +1</option><option value="+44">UK +44</option><option value="+971">UAE +971</option><option value="+61">Australia +61</option><option value="+65">Singapore +65</option></select><input required id="joinPhone" type="tel" placeholder="98765 43210" autocomplete="tel" inputmode="numeric"></div></div>
           <div class="field"><label for="joinInterest">I want to help with</label><select id="joinInterest"><option value="companionship">Companionship and Storytelling</option><option value="recreation">Recreation and Board Games</option><option value="music">Music and Cultural</option><option value="assistive">Digital and Smartphone Help</option><option value="creative">Creative and Arts</option><option value="outdoors">Outdoors and Gentle Walks</option></select></div>
           <div class="field"><label for="joinAvailability">When I am free</label><select id="joinAvailability"><option value="sun_morning">Sunday Morning</option><option value="sat_evening">Saturday Evening</option><option value="sat_morning">Saturday Morning</option><option value="weekday_evening">Weekday Evenings</option></select></div>
-          <button class="btn primary" type="submit" id="joinSubmitBtn">Create account</button>
+          <div class="field field-wide"><label for="joinArea">Preferred city / area</label><input id="joinArea" placeholder="Enter your preferred area" autocomplete="address-level2"></div><button class="btn primary" type="submit" id="joinSubmitBtn">Create account</button>
           <p class="signup-status" id="signupStatus" role="status" aria-live="polite">We'll send an email confirmation link before your first sign-in.</p>
           <p class="signup-switch">Already registered? <a href="#" id="switchToLogin">Login instead</a></p>
            <p class="signup-switch home-signup-switch">Registering a care home? <a href="#" id="switchToHomeRegister">Apply as a home</a></p>
@@ -95,18 +95,13 @@ function openLandingModal(type, activity) {
     `;
   }
 
-  if (activity) {
-    html = `
-      <div class="eyebrow">OPPORTUNITY</div>
-      <h2>${SahaayaUI.escapeHtml(activity)}</h2>
-      <p>
-        <b>Silver Springs Home · Whitefield</b><br><br>
-        Sunday · 11:00 AM–1:00 PM<br>
-        3 volunteer spots remaining<br><br>
-        A relaxed afternoon of conversation, stories, and board games with residents. No special expertise required — just time, patience, and a willingness to connect.
-      </p>
-      <button class="btn primary" id="applyBtn">Apply in Volunteer Portal →</button>
-    `;
+  if (type === "activity" && activity) {
+    const e = SahaayaUI.escapeHtml;
+    html = `<div class="eyebrow">VERIFIED OPPORTUNITY</div><h2>${e(activity.title)}</h2>
+      <p><b>${e(activity.home_name)} · ${e(activity.area)}</b></p>
+      <p>${e(activity.date)} · ${e(activity.time_start?.slice(0,5))}–${e(activity.time_end?.slice(0,5))}</p>
+      <p>${e(activity.description)}</p><p>${Math.max(0, Number(activity.spots_needed) - Number(activity.spots_filled))} volunteer spots remaining</p>
+      <button class="btn primary" id="applyBtn">Apply in Volunteer Portal →</button>`;
   }
 
   if (legacyContent) legacyContent.innerHTML = html;
@@ -139,7 +134,7 @@ function openLandingModal(type, activity) {
         email:document.getElementById("joinEmail").value.trim().toLowerCase(),
         password:document.getElementById("joinPassword").value,
         phone, interests:[document.getElementById("joinInterest").value],
-        availability:[document.getElementById("joinAvailability").value], preferred_area:"Bengaluru"
+        availability:[document.getElementById("joinAvailability").value], preferred_area:document.getElementById("joinArea").value.trim()
       });
       if(result.needsConfirmation){setSignupStatus("Account created. Check your email and click the confirmation link before signing in.");button.textContent="Confirmation email sent";return;}
       legacyModal.classList.remove("open");showLandingToast("Your volunteer account is ready. Welcome to Sahaaya!","success");setTimeout(()=>window.location.href="volunteer/",500);
@@ -207,7 +202,7 @@ function openLandingModal(type, activity) {
 
   document.getElementById("applyBtn")?.addEventListener("click", () => {
     legacyModal.classList.remove("open");
-    window.location.href = "volunteer/";
+    window.location.href = "volunteer/?activity=" + encodeURIComponent(activity.id);
   });
 }
 
@@ -226,13 +221,6 @@ function showPasswordRecoveryModal() {
   }
 window.addEventListener("sahaaya:password-recovery", showPasswordRecoveryModal);
 // -------------------------------------------------------------------------
-document.querySelectorAll("[data-modal]").forEach(b => {
-  b.addEventListener("click", () => openLandingModal(b.dataset.modal));
-});
-
-document.querySelectorAll(".apply").forEach(b => {
-  b.addEventListener("click", () => openLandingModal("activity", b.dataset.activity));
-});
 
 document.getElementById("closeModal")?.addEventListener("click", () => {
   if (legacyModal) legacyModal.classList.remove("open");
@@ -252,26 +240,10 @@ document.querySelectorAll(".heart").forEach(h => {
   });
 });
 
-// Category filters
-document.querySelectorAll(".filter").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".filter").forEach(x => x.classList.remove("active"));
-    btn.classList.add("active");
-    const f = btn.dataset.filter;
-    document.querySelectorAll(".opp-card").forEach(c => {
-      c.style.display = (f === "all" || c.dataset.type === f) ? "" : "none";
-    });
-  });
-});
-
-document.getElementById("menuBtn")?.addEventListener("click", () => {
-  showLandingToast("Use the portal links in the nav, or explore the sections below.", "info");
-});
-
 // Check if redirected due to login_required
 if (window.location.search.includes("login_required=1")) {
   setTimeout(() => {
-    showLandingToast("Please sign in with your email or phone to access a portal.", "warning");
+    showLandingToast("Please sign in with your email to access a portal.", "warning");
     openLandingModal("login");
   }, 400);
 }
@@ -312,21 +284,7 @@ if (window.location.search.includes("login_required=1")) {
 
 
 /* Sahaaya interaction layer — product-first finder */
-(() => {
-  const map={
-    conversation:{sunday:['Sunday Social Afternoon','Conversation, board games and an unhurried afternoon in Whitefield.'],saturday:['Weekend Conversation Circle','Stories, tea and relaxed conversation in Indiranagar.'],weekday:['Afternoon Companionship','A quieter weekday hour with residents in Whitefield.']},
-    music:{sunday:['Sunday Music Circle','Bring a favourite song and spend an afternoon singing together.'],saturday:['Music & Antakshari','Bring a favourite song. Someone may already know every word.'],weekday:['Midweek Music Hour','Songs, rhythm and a little energy for the afternoon.']},
-    creative:{sunday:['Art & Memory Wall','Turn drawings, stories and small memories into something shared.'],saturday:['Creative Saturday','Make, sketch and create something residents can keep.'],weekday:['Creative Hour','A relaxed making session built around simple materials.']},
-    recreation:{sunday:['Sunday Game Table','Board games, cards and a table full of easy conversation.'],saturday:['Saturday Game Hour','Bring your favourite game and stay for a while.'],weekday:['Weekday Games','A friendly hour of cards, puzzles and company.']}
-  };
-  let interest='conversation',day='sunday';
-  const title=document.getElementById('finderTitle'),textEl=document.getElementById('finderText');
-  function update(){const x=(map[interest]||map.conversation)[day]||map.conversation.sunday; if(title)title.textContent=x[0];if(textEl)textEl.textContent=x[1];}
-  document.querySelectorAll('.choice').forEach(btn=>btn.addEventListener('click',()=>{const row=btn.closest('.choice-row');row.querySelectorAll('.choice').forEach(x=>x.classList.remove('active'));btn.classList.add('active');if(row.dataset.choice==='interest')interest=btn.dataset.value;else day=btn.dataset.value;update();}));
-  const progress=document.getElementById('progress');
-  window.addEventListener('scroll',()=>{if(progress)progress.style.width=(scrollY/(document.documentElement.scrollHeight-innerHeight)*100)+'%';},{passive:true});
-  update();
-})();
+
 
 
 /* Sahaaya physical-pointer interactions */
@@ -354,36 +312,6 @@ if (window.location.search.includes("login_required=1")) {
       card.style.setProperty('--spot-y',(y*100+50)+'%');
     });
   });
-})();
-
-
-/* Signature Sahaaya hour selector */
-(() => {
-  const hours=document.querySelectorAll('.hour-chip'), days=document.querySelectorAll('.day-chip');
-  const summary=document.getElementById('hourSummary'), match=document.getElementById('hourMatch'), box=document.querySelector('.hour-picker'), explore=document.getElementById('hourExplore');
-  if(!summary||!match) return;
-  let h='1', d='Sunday';
-  const counts={"1|Sunday":3,"1|Saturday":5,"1|Weekday":2,"2|Sunday":7,"2|Saturday":4,"2|Weekday":5,"3|Sunday":4,"3|Saturday":3,"3|Weekday":6};
-  const update=()=>{summary.textContent=(h==='3'?'3+':h)+' hour'+(h==='1'?'':'s')+' · '+d;match.textContent=(counts[h+'|'+d]||3)+' moments nearby';box.classList.remove('is-updating');void box.offsetWidth;box.classList.add('is-updating');};
-  hours.forEach(x=>x.addEventListener('click',()=>{hours.forEach(y=>y.classList.remove('active'));x.classList.add('active');h=x.dataset.hours;update();}));
-  days.forEach(x=>x.addEventListener('click',()=>{days.forEach(y=>y.classList.remove('active'));x.classList.add('active');d=x.dataset.day;update();}));
-  explore?.addEventListener('click',()=>document.getElementById('finder')?.scrollIntoView({behavior:'smooth',block:'start'}));
-})();
-
-
-/* Living hour dock — keeps the chosen intention present while exploring */
-(() => {
-  const dock=document.getElementById('hourDock'), dockSummary=document.getElementById('dockSummary'), dockCount=document.getElementById('dockCount'), explore=document.getElementById('dockExplore');
-  const hero=document.querySelector('.hero-product');
-  if(!dock||!hero) return;
-  const counts={"1|Sunday":3,"1|Saturday":5,"1|Weekday":2,"2|Sunday":7,"2|Saturday":4,"2|Weekday":5,"3|Sunday":4,"3|Saturday":3,"3|Weekday":6};
-  let h='1',d='Sunday';
-  const refresh=()=>{dockSummary.textContent=(h==='3'?'3+':h)+' hour'+(h==='1'?'':'s')+' · '+d;dockCount.textContent=(counts[h+'|'+d]||3)+' nearby';};
-  document.querySelectorAll('.hour-chip').forEach(x=>x.addEventListener('click',()=>{h=x.dataset.hours;refresh();}));
-  document.querySelectorAll('.day-chip').forEach(x=>x.addEventListener('click',()=>{d=x.dataset.day;refresh();}));
-  explore?.addEventListener('click',()=>document.getElementById('finder')?.scrollIntoView({behavior:'smooth'}));
-  const onScroll=()=>dock.classList.toggle('visible',scrollY>hero.offsetHeight*.72);
-  addEventListener('scroll',onScroll,{passive:true});onScroll();refresh();
 })();
 
 
@@ -415,64 +343,3 @@ if (window.location.search.includes("login_required=1")) {
 })();
 
 
-/* Reliable hour selector: one shared state for the picker and floating dock. */
-(() => {
-  const picker = document.querySelector('.hour-picker');
-  if (!picker) return;
-
-  const dock = document.getElementById('hourDock');
-  const summary = document.getElementById('hourSummary');
-  const match = document.getElementById('hourMatch');
-  const dockSummary = document.getElementById('dockSummary');
-  const dockCount = document.getElementById('dockCount');
-  const counts = {
-    '1|Sunday': 3, '1|Saturday': 5, '1|Weekday': 2,
-    '2|Sunday': 7, '2|Saturday': 4, '2|Weekday': 5,
-    '3|Sunday': 4, '3|Saturday': 3, '3|Weekday': 6
-  };
-  const state = { hours: '1', day: 'Sunday' };
-
-  function render() {
-    const count = counts[state.hours + '|' + state.day] ?? 3;
-    const duration = state.hours === '3' ? '3+ hours' : state.hours + (state.hours === '1' ? ' hour' : ' hours');
-    const label = duration + ' · ' + state.day;
-
-    picker.querySelectorAll('.hour-chip').forEach(button => {
-      const active = button.dataset.hours === state.hours;
-      button.classList.toggle('active', active);
-      button.setAttribute('aria-pressed', String(active));
-    });
-    picker.querySelectorAll('.day-chip').forEach(button => {
-      const active = button.dataset.day === state.day;
-      button.classList.toggle('active', active);
-      button.setAttribute('aria-pressed', String(active));
-    });
-
-    if (summary) summary.textContent = label;
-    if (match) match.textContent = count + ' moments nearby';
-    if (dockSummary) dockSummary.textContent = label;
-    if (dockCount) dockCount.textContent = count + ' nearby';
-
-    picker.classList.remove('is-updating');
-    void picker.offsetWidth;
-    picker.classList.add('is-updating');
-  }
-
-  // Capture phase makes the controls reliable even if another page interaction
-  // handler is added later; both the picker and dock always share one state.
-  document.addEventListener('click', event => {
-    const hourButton = event.target.closest('.hour-picker .hour-chip');
-    const dayButton = event.target.closest('.hour-picker .day-chip');
-    if (hourButton) {
-      event.preventDefault();
-      state.hours = hourButton.dataset.hours || '1';
-      render();
-    } else if (dayButton) {
-      event.preventDefault();
-      state.day = dayButton.dataset.day || 'Sunday';
-      render();
-    }
-  }, true);
-
-  render();
-})();

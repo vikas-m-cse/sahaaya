@@ -18,7 +18,7 @@
 <div class="hour-dock" id="hourDock" aria-live="polite">
   <div class="dock-signal"><i></i><span>YOUR HOUR</span></div>
   <strong id="dockSummary">1 hour · Sunday</strong>
-  <span id="dockCount">3 nearby</span>
+  <span id="dockCount">Loading…</span>
   <button id="dockExplore" aria-label="Explore matching moments">↗</button>
 </div>
 <header class="site-nav">
@@ -38,7 +38,7 @@
   <button class="rail-dot" data-target="final"><b>05</b><em>Show up</em></button>
 </aside>
 <section class="hero-product" id="home">
-  <div class="hero-livebar"><span><i></i> LIVE NEEDS</span><span>3 opportunities near Bengaluru</span></div>
+  <div class="hero-livebar"><span><i></i> LIVE NEEDS</span><span>Loading current opportunities…</span></div>
   <div id="sahaaya-3d" aria-hidden="true"></div>
   <div class="hero-glow"></div>
   <div class="hero-copy">
@@ -63,19 +63,19 @@
         <button class="day-chip" data-day="Saturday">Saturday</button>
         <button class="day-chip" data-day="Weekday">Weekday</button>
       </div>
-      <div class="hour-match"><span><i></i> MATCHING YOUR TIME</span><strong id="hourMatch">3 moments nearby</strong><button id="hourExplore" type="button">Explore <span>↗</span></button></div>
+      <div class="hour-match"><span><i></i> MATCHING YOUR TIME</span><strong id="hourMatch">Loading…</strong><button id="hourExplore" type="button">Explore <span>↗</span></button></div>
     </div>
   </div>
   <div class="hero-experience">
-    <div class="experience-head"><div><span class="tiny-label">NEEDED RIGHT NOW</span><strong id="needDay">Sunday · Whitefield</strong></div><span class="status-pill">3 spots</span></div>
-    <div class="experience-photo"><img src="https://static.wixstatic.com/media/44f410_976da54ecee949dbb653cb6da362fc8e~mv2.jpg/v1/fill/w_4096%2Ch_3072%2Cal_c%2Cq_90/44f410_976da54ecee949dbb653cb6da362fc8e~mv2.jpg" alt="Two older adults talking together"><div class="photo-chip">01 / CONVERSATION</div></div>
+    <div class="experience-head"><div><span class="tiny-label">NEEDED RIGHT NOW</span><strong id="needDay">Loading opportunities…</strong></div><span class="status-pill">—</span></div>
+    <div class="experience-photo"><img src="https://static.wixstatic.com/media/44f410_976da54ecee949dbb653cb6da362fc8e~mv2.jpg/v1/fill/w_4096%2Ch_3072%2Cal_c%2Cq_90/44f410_976da54ecee949dbb653cb6da362fc8e~mv2.jpg" alt="Two older adults talking together"><div class="photo-chip">UPCOMING ACTIVITIES</div></div>
     <div class="experience-body">
-      <div class="fit-mini"><span>GOOD FIT</span><strong>87%</strong></div>
-      <div class="verified-line"><span>✓</span> SILVER SPRINGS HOME · VERIFIED</div>
-      <h2>Sunday Social Afternoon</h2>
-      <p>Stories, board games and an unhurried table full of conversation.</p>
-      <div class="experience-meta"><span>11:00 AM—1:00 PM</span><span>2 hours</span><span>3.2 km</span></div>
-      <button class="experience-action" type="button" aria-label="Apply for Sunday Social Afternoon" style="position:relative;z-index:50;display:flex;pointer-events:auto;cursor:pointer" onclick="window.location.assign('/volunteer/index.html?activity=Sunday%20Social%20Afternoon')">I can show up <span aria-hidden="true">→</span></button>
+      <div class="fit-mini" hidden></div>
+      <div class="verified-line"><span>✓</span> VERIFIED CARE HOMES</div>
+      <h2>Loading real opportunities…</h2>
+      <p>Discover activities posted by verified care homes.</p>
+      <div class="experience-meta"></div>
+      <button class="experience-action apply" disabled type="button">View opportunity <span aria-hidden="true">→</span></button>
     </div>
   </div>
   <div class="hero-foot"><span>SCROLL TO DISCOVER</span><span>↓</span></div>
@@ -87,16 +87,16 @@
     <p>Tell Sahaaya a little about your time. We’ll surface the kinds of moments you’re most likely to enjoy.</p>
   </div>
   <div class="finder-controls">
-    <div class="finder-group"><span>01 / I’D LIKE TO</span><div class="choice-row" data-choice="interest"><button class="choice active" data-value="conversation">Talk & listen</button><button class="choice" data-value="music">Share music</button><button class="choice" data-value="creative">Make something</button><button class="choice" data-value="recreation">Play games</button></div></div>
+    <div class="finder-group"><span>01 / I’D LIKE TO</span><div class="choice-row" data-choice="interest"><button class="choice active" data-value="companionship">Talk & listen</button><button class="choice" data-value="music">Share music</button><button class="choice" data-value="creative">Make something</button><button class="choice" data-value="recreation">Play games</button></div></div>
     <div class="finder-group"><span>02 / I’M FREE</span><div class="choice-row" data-choice="day"><button class="choice active" data-value="sunday">Sunday</button><button class="choice" data-value="saturday">Saturday</button><button class="choice" data-value="weekday">Weekday</button></div></div>
-    <div class="finder-result"><div><span class="tiny-label">YOUR FIRST MATCH</span><strong id="finderTitle">Sunday Social Afternoon</strong><p id="finderText">Conversation, board games and an unhurried afternoon in Whitefield.</p></div><button class="result-arrow" data-modal="join">See my matches <span>↗</span></button></div>
+    <div class="finder-result"><div><span class="tiny-label">YOUR FIRST MATCH</span><strong id="finderTitle">Loading matches…</strong><p id="finderText">Looking for real opportunities.</p></div><button class="result-arrow" id="finderExplore">See my matches <span>↗</span></button></div>
   </div>
 </section>
 
 <section class="proof-strip">
-  <div><strong>14</strong><span>partner homes</span></div>
-  <div><strong>1,240+</strong><span>volunteer hours</span></div>
-  <div><strong>86</strong><span>moments shared</span></div>
+  <div><strong id="publicHomesCount">—</strong><span>verified homes</span></div>
+  <div><strong id="publicHoursCount">—</strong><span>volunteer hours</span></div>
+  <div><strong id="publicMomentsCount">—</strong><span>moments shared</span></div>
   <p>Small hours. Real people. <em>Meaningful days.</em></p>
 </section>
 
@@ -115,35 +115,22 @@
   </div>
   <div class="filter-row">
     <button class="filter active" data-filter="all">All moments</button>
-    <button class="filter" data-filter="conversation">Conversation</button>
+    <button class="filter" data-filter="companionship">Conversation</button>
     <button class="filter" data-filter="music">Music</button>
-    <button class="filter" data-filter="creative">Creative</button>
+    <button class="filter" data-filter="creative">Creative</button><button class="filter" data-filter="recreation">Games</button><button class="filter" data-filter="assistive">Digital help</button><button class="filter" data-filter="outdoors">Outdoors</button>
   </div>
-  <div class="needs-grid">
-    <article class="need-card opp-card" data-type="conversation">
-      <div class="need-image image-conversation"><span class="need-number">01</span><span class="need-tag">CONVERSATION</span></div>
-      <div class="need-content"><div class="home-label">SILVER SPRINGS HOME <span>✓ VERIFIED</span></div><h3>Sunday Social Afternoon</h3><p>Stories, board games and an unhurried table full of conversation.</p><div class="need-meta"><span>Sun · 11—1</span><span>Whitefield</span><span>2 hrs</span></div><button class="need-link apply" data-activity="Sunday Social Afternoon">View opportunity <b>↗</b></button></div>
-    </article>
-    <article class="need-card opp-card featured" data-type="music">
-      <div class="need-image image-music"><span class="need-number">02</span><span class="need-tag">PLAY / MUSIC</span></div>
-      <div class="need-content"><div class="home-label">BHAVANA SENIOR CARE <span>✓ VERIFIED</span></div><h3>Music & Antakshari</h3><p>Bring a favourite song. Someone may already know every word.</p><div class="need-meta"><span>Sat · 4—6</span><span>Indiranagar</span><span>2 hrs</span></div><button class="need-link apply" data-activity="Music & Antakshari">View opportunity <b>↗</b></button></div>
-    </article>
-    <article class="need-card opp-card" data-type="creative">
-      <div class="need-image image-creative"><span class="need-number">03</span><span class="need-tag">CREATIVE</span></div>
-      <div class="need-content"><div class="home-label">ANANDA PARK HOME <span>✓ VERIFIED</span></div><h3>Art & Memory Wall</h3><p>Turn old stories, drawings and small memories into one shared wall.</p><div class="need-meta"><span>Sun · 3—5</span><span>HSR Layout</span><span>2 hrs</span></div><button class="need-link apply" data-activity="Art & Memory Wall">View opportunity <b>↗</b></button></div>
-    </article>
-  </div>
+  <div class="needs-grid" id="liveNeeds" aria-live="polite"><p class="catalog-state">Loading current opportunities…</p></div>
 </section>
 
 <section class="match-section" id="how">
   <div class="match-visual">
     <div class="match-orbit orbit-one"></div><div class="match-orbit orbit-two"></div>
     <div class="match-card">
-      <span class="tiny-label">YOUR PROFILE</span><strong>Conversation</strong><span>Sunday mornings</span><span>2–3 hours</span>
+      <span class="tiny-label">YOUR PROFILE</span><strong id="matchInterest">Your interests</strong><span id="matchDay">Your availability</span><span id="matchHours">Your time</span>
     </div>
     <div class="match-plus">+</div>
-    <div class="match-card need-match"><span class="tiny-label">REAL NEED</span><strong>Social afternoon</strong><span>Whitefield</span><span>Sunday · 11 AM</span></div>
-    <div class="match-result">GOOD FIT <span>✓</span></div>
+    <div class="match-card need-match"><span class="tiny-label">REAL NEED</span><strong id="matchTitle">Finding a real need</strong><span id="matchArea"></span><span id="matchTime"></span></div>
+    <div class="match-result" id="matchResult">MATCHING</div>
   </div>
   <div class="match-copy">
     <div class="eyebrow">02 / MATCHING</div>
@@ -170,11 +157,7 @@
 
 <section class="homes-section" id="homes">
   <div class="section-heading"><div><div class="eyebrow">05 / FOR HOMES</div><h2>Tell people what<br><em>your residents need.</em></h2></div><p>Homes define the requirements. Sahaaya coordinates volunteers around those real needs.</p></div>
-  <div class="home-rows">
-    <div class="home-row"><span>01</span><div><strong>Silver Springs Home</strong><small>Whitefield · 48 residents · Verified</small></div><b>↗</b></div>
-    <div class="home-row"><span>02</span><div><strong>Bhavana Senior Care</strong><small>Indiranagar · 32 residents · Verified</small></div><b>↗</b></div>
-    <div class="home-row"><span>03</span><div><strong>Ananda Park Home</strong><small>HSR Layout · 27 residents · Verified</small></div><b>↗</b></div>
-  </div>
+  <div class="home-rows" id="liveHomes" aria-live="polite"><p class="catalog-state">Loading verified care homes…</p></div>
   <button class="outline-cta" data-modal="home">Partner your home <span>→</span></button>
 </section>
 
