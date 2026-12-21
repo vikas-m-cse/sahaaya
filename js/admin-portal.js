@@ -246,5 +246,5 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // Initial Load
-  await loadData();
+  try { await loadData(); } catch(error) { SahaayaUI.showToast(error.message || "Could not load platform data. Refresh to retry.", "error"); }
 });

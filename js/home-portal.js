@@ -45,15 +45,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   async function loadData() {
     allUsers = await SahaayaDB.getUsers();
 
-    // Find home linked to session or fallback to home_01
     currentHome = await SahaayaDB.getHomeByUserId(session.id);
-    if (!currentHome && session.home_id) currentHome = await SahaayaDB.getHomeById(session.home_id);
-
-    if (!currentHome) {
-      // Fallback
-      const homes = await SahaayaDB.getHomes();
-      currentHome = homes[0];
-    }
+    if (!currentHome) throw new Error("No care home is linked to this account. Contact Sahaaya support.");
+    currentHome.contact_person = allUsers.find(u=>u.id===session.id)?.name || session.name;
+    session.name = currentHome.contact_person;
 
     // Populate Topbar & Greetings
     homeAvatar.textContent = currentHome.name.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
@@ -66,7 +61,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderVerificationBanner();
 
     // Fetch requirements & applications for this home
-    const allOpps = await SahaayaDB.getOpportunities();
+    const allOpps = await SahaayaDB.getOpportunities({home_id:currentHome.id});
     homeOpportunities = allOpps.filter(o => o.home_id === currentHome.id);
 
     const allApps = await SahaayaDB.getApplications();
@@ -166,10 +161,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const pendingReviews = homeApplications.filter(a => a.status === SAHAAYA_CONFIG.APPLICATION_STATUS.APPLIED).length;
     const approvedVolunteers = homeApplications.filter(a => a.status === SAHAAYA_CONFIG.APPLICATION_STATUS.APPROVED || a.status === SAHAAYA_CONFIG.APPLICATION_STATUS.ATTENDED).length;
 
-    document.getElementById("kpiActiveRequirements").textContent = homeOpportunities.length;
+    document.getElementById("kpiActiveRequirements").textContent = homeOpportunities.filter(o=>o.status === "open" && SahaayaDB.isUpcoming(o)).length;
     document.getElementById("kpiPendingReviews").textContent = pendingReviews;
     document.getElementById("kpiApprovedVolunteers").textContent = approvedVolunteers;
-    document.getElementById("kpiResidentCount").textContent = currentHome.resident_count || 40;
+    document.getElementById("kpiResidentCount").textContent = currentHome.resident_count ?? "—";
 
     document.getElementById("countPendingReview").textContent = pendingReviews;
     document.getElementById("countRequirements").textContent = homeOpportunities.length;
@@ -360,6 +355,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <span style="font-size: 12px; font-weight: 700; color: ${spotsLeft === 0 ? '#991b1b' : 'var(--portal-primary)'};">
             ${spotsLeft === 0 ? "All spots filled" : `${spotsLeft} spots remaining`}
           </span>
+          <button class="btn-secondary btn-sm feedback-list-btn" data-opp-id="${SahaayaUI.escapeHtml(opp.id)}">Feedback</button>
           <button class="btn-secondary btn-sm edit-opp-btn" data-opp-id="${SahaayaUI.escapeHtml(opp.id)}">Edit Need</button>
           <button class="btn-danger btn-sm delete-opp-btn" data-opp-id="${SahaayaUI.escapeHtml(opp.id)}" data-title="${SahaayaUI.escapeHtml(opp.title)}">Delete</button>
         </div>
@@ -381,17 +377,26 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
       });
     });
+    grid.querySelectorAll(".feedback-list-btn").forEach(btn=>btn.addEventListener("click", async()=>{
+      try {
+        const feedback=await SahaayaDB.getFeedbackForOpportunity(btn.dataset.oppId);
+        const esc=SahaayaUI.escapeHtml;
+        SahaayaUI.openModal({title:"Volunteer feedback",bodyHtml:feedback.length ? feedback.map(f=>`<article class="portal-card" style="margin-bottom:12px;padding:12px"><strong>${esc(f.rating)}/5</strong><p>${esc(f.comment)}</p><small>${esc(new Date(f.created_at).toLocaleDateString("en-IN"))}</small></article>`).join("") : "<p>No feedback has been submitted yet.</p>"});
+      } catch(error){SahaayaUI.showToast(error.message,"error");}
+    }));
     grid.querySelectorAll(".edit-opp-btn").forEach(btn => {
       btn.addEventListener("click", () => {
-        SahaayaUI.showToast("Requirement is live and receiving applications.", "info");
+        const activity = homeOpportunities.find(a=>a.id===btn.dataset.oppId);
+        if(activity) openRequirementModal(activity);
       });
     });
   }
 
   // 7. Create New Requirement Modal
-  document.getElementById("openCreateRequirementModalBtn").addEventListener("click", () => {
+  document.getElementById("openCreateRequirementModalBtn").addEventListener("click", () => openRequirementModal());
+  function openRequirementModal(editing = null) {
     SahaayaUI.openModal({
-      title: "Define New Volunteer Requirement",
+      title: editing ? "Edit Volunteer Requirement" : "Define New Volunteer Requirement",
       subtitle: "The Old Age Home decides what help it needs. Sahaaya helps coordinate volunteers.",
       bodyHtml: `
         <form id="createRequirementForm">
@@ -435,11 +440,11 @@ document.addEventListener("DOMContentLoaded", async () => {
           <div class="form-row">
             <div class="form-group">
               <label>Start Time</label>
-              <input type="text" id="newReqStart" value="11:00 AM" required>
+              <input type="time" id="newReqStart" value="11:00" required>
             </div>
             <div class="form-group">
               <label>End Time</label>
-              <input type="text" id="newReqEnd" value="01:00 PM" required>
+              <input type="time" id="newReqEnd" value="13:00" required>
             </div>
           </div>
 
@@ -451,10 +456,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       `,
       footerHtml: `
         <button class="btn-secondary" id="cancelReqBtn">Cancel</button>
-        <button class="btn-primary" id="saveReqBtn">Publish Volunteer Requirement →</button>
+        <button class="btn-primary" id="saveReqBtn">${editing ? "Save changes" : "Publish Volunteer Requirement →"}</button>
       `
     });
 
+    if (editing) {
+      const values={newReqTitle:editing.title,newReqCategory:editing.category,newReqSlot:editing.slot_id,
+        newReqDesc:editing.description,newReqDate:editing.date,newReqSpots:editing.spots_needed,
+        newReqStart:editing.time_start?.slice(0,5),newReqEnd:editing.time_end?.slice(0,5),newReqSkills:(editing.required_skills||[]).join(", ")};
+      Object.entries(values).forEach(([id,value])=>{if(value != null) document.getElementById(id).value=value;});
+    }
     document.getElementById("cancelReqBtn")?.addEventListener("click", SahaayaUI.closeModal);
     document.getElementById("saveReqBtn")?.addEventListener("click", async () => {
       const form = document.getElementById("createRequirementForm");
@@ -474,6 +485,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       const skillsRaw = document.getElementById("newReqSkills").value;
       const required_skills = skillsRaw ? skillsRaw.split(",").map(s => s.trim()).filter(Boolean) : ["Patience", "Empathy"];
 
+      const minutes = t => Number(t.slice(0,2))*60+Number(t.slice(3,5));
+      const duration_hours = (minutes(time_end)-minutes(time_start))/60;
+      if (!Number.isFinite(duration_hours) || duration_hours<=0) {
+        SahaayaUI.showToast("End time must be after start time.","warning");return;
+      }
+      if (!SahaayaDB.isUpcoming({date,time_start:time_start+":00"}) && !editing) {
+        SahaayaUI.showToast("Choose an upcoming date and time.","warning");return;
+      }
+      if (editing && spots_needed < (editing.spots_filled || 0)) {SahaayaUI.showToast("Capacity cannot be lower than approved volunteers.","warning");return;}
       if (currentHome.verification_status !== SAHAAYA_CONFIG.HOME_STATUS.VERIFIED) {
         SahaayaUI.showToast("Your home must be verified before requirements can be published to volunteers.", "warning");
         return;
@@ -481,7 +501,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const publishButton = document.getElementById("saveReqBtn");
       if (publishButton) { publishButton.disabled = true; publishButton.textContent = "Publishing…"; }
       try {
-        await SahaayaDB.createOpportunity({
+        const payload = {
           home_id: currentHome.id,
           title,
           category,
@@ -490,12 +510,14 @@ document.addEventListener("DOMContentLoaded", async () => {
           date,
           time_start,
           time_end,
-          duration_hours: 2.0,
+          duration_hours:Number(duration_hours.toFixed(2)),
           spots_needed,
           required_skills
-        });
+        };
+        if(editing) await SahaayaDB.updateOpportunity(editing.id,payload);
+        else await SahaayaDB.createOpportunity(payload);
         SahaayaUI.closeModal();
-        SahaayaUI.showToast("Requirement published to the shared volunteer network.", "success");
+        SahaayaUI.showToast(editing ? "Requirement updated." : "Requirement published to the shared volunteer network.", "success");
         await loadData();
         switchTab("requirements");
       } catch (error) {
@@ -503,7 +525,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         SahaayaUI.showToast(error.message || "Could not publish this requirement. Please try again.", "error");
       }
     });
-  });
+  }
 
   // 8. Render Attendance & Hours Sheet
   function renderAttendanceRoster() {
@@ -700,7 +722,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const badgePlaceholder = document.getElementById("verificationBadgePlaceholder");
     badgePlaceholder.innerHTML = SahaayaUI.getStatusBadge(currentHome.verification_status);
 
-    document.getElementById("homeProfileForm").addEventListener("submit", async e => {
+    document.getElementById("homeProfileForm").onsubmit = async e => {
       e.preventDefault();
       currentHome.name = document.getElementById("profHomeName").value.trim();
       currentHome.resident_count = parseInt(document.getElementById("profResidentCount").value, 10);
@@ -716,9 +738,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       } catch (error) {
         SahaayaUI.showToast(error.message || "Could not update home profile.", "error");
       }
-    });
+    };
   }
 
   // Initial Load
-  await loadData();
+  try { await loadData(); } catch(error) { SahaayaUI.showToast(error.message || "Could not load your portal. Refresh to retry.", "error"); }
 });

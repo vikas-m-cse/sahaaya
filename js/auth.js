@@ -1,7 +1,7 @@
 /**
  * SAHAAYA — Authentication & Session Layer
  *
- * Manages Supabase Auth (real auth) and Demo Mode sessions.
+ * Manages Supabase Auth and server-verified sessions.
  * This is a plain-script IIFE (no ES module imports) so it works
  * consistently in all portal pages served without a build step.
  *
@@ -282,8 +282,8 @@ const SahaayaAuth = (() => {
       return null;
     }
 
-    // Admins can access any portal for oversight
-    if (sessionUser.role !== requiredRole && sessionUser.role !== "admin") {
+    // Each account is routed to its actual role-specific portal.
+    if (sessionUser.role !== requiredRole) {
       console.warn(`Role mismatch: expected ${requiredRole}, got ${sessionUser.role}.`);
       const map = { volunteer: "volunteer/", home: "home/", admin: "admin/" };
       window.location.href = getBasePath() + (map[sessionUser.role] || "index.html");

@@ -1,7 +1,7 @@
 /**
  * SAHAAYA — Shared UI Components
  *
- * Provides the persistent Demo Evaluation Bar, Modal dialogs,
+ * Provides Modal dialogs,
  * Toast system, and helper badge formatters.
  *
  * Depends on: SahaayaAuth (global), SahaayaDB (global), SAHAAYA_CONFIG (global)
