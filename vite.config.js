@@ -39,11 +39,19 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (id.includes("/@supabase/")) return "supabase-sdk";
+          if (id.includes("/react-dom/") || id.includes("/react/") || id.includes("/scheduler/")) return "react-vendor";
+        }
+      },
       input: {
         main: resolve(process.cwd(), "index.html"),
         volunteer: resolve(process.cwd(), "volunteer/index.html"),
         home: resolve(process.cwd(), "home/index.html"),
-        admin: resolve(process.cwd(), "admin/index.html")
+        admin: resolve(process.cwd(), "admin/index.html"),
+        v2: resolve(process.cwd(), "v2/index.html")
       }
     }
   }

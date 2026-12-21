@@ -398,4 +398,51 @@ DO $$ BEGIN
   END;
 END $$;
 RESET ROLE;
+-- V2 atomic attendance: reject volunteer and future confirmations, then
+-- credit the actual duration exactly once while preserving the application.
+DO $$ BEGIN
+  IF has_function_privilege('anon','public.sahaaya_record_attendance_v2(uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'Anonymous attendance RPC access';
+  END IF;
+END $$;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','cbe5ad46-9d1c-4def-8e5c-000000000003',true);
+SELECT set_config('request.jwt.claims','{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000003","role":"authenticated"}',true);
+DO $$ BEGIN
+  BEGIN
+    PERFORM public.sahaaya_record_attendance_v2('cbe5ad46-9d1c-4def-8e5c-000000000006');
+    RAISE EXCEPTION 'Volunteer could confirm attendance';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+DELETE FROM public.attendance WHERE activity_id='cbe5ad46-9d1c-4def-8e5c-000000000005';
+UPDATE public.applications SET status='approved' WHERE id='cbe5ad46-9d1c-4def-8e5c-000000000006';
+UPDATE public.activities SET date=current_date+10 WHERE id='cbe5ad46-9d1c-4def-8e5c-000000000005';
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','cbe5ad46-9d1c-4def-8e5c-000000000002',true);
+SELECT set_config('request.jwt.claims','{"sub":"cbe5ad46-9d1c-4def-8e5c-000000000002","role":"authenticated"}',true);
+DO $$ BEGIN
+  BEGIN
+    PERFORM public.sahaaya_record_attendance_v2('cbe5ad46-9d1c-4def-8e5c-000000000006');
+    RAISE EXCEPTION 'Future attendance accepted';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  IF EXISTS(SELECT 1 FROM public.attendance WHERE activity_id='cbe5ad46-9d1c-4def-8e5c-000000000005') THEN
+    RAISE EXCEPTION 'Failed call credited attendance';
+  END IF;
+  UPDATE public.activities SET date=current_date-1 WHERE id='cbe5ad46-9d1c-4def-8e5c-000000000005';
+  IF (public.sahaaya_record_attendance_v2('cbe5ad46-9d1c-4def-8e5c-000000000006')->>'already_recorded')::boolean THEN
+    RAISE EXCEPTION 'New attendance unexpectedly reported as duplicate';
+  END IF;
+  IF NOT (public.sahaaya_record_attendance_v2('cbe5ad46-9d1c-4def-8e5c-000000000006')->>'already_recorded')::boolean THEN
+    RAISE EXCEPTION 'Repeated attendance was not idempotent';
+  END IF;
+  IF (SELECT count(*) FROM public.attendance WHERE activity_id='cbe5ad46-9d1c-4def-8e5c-000000000005')<>1
+      OR (SELECT hours FROM public.attendance WHERE activity_id='cbe5ad46-9d1c-4def-8e5c-000000000005')<>1.5
+      OR (SELECT status FROM public.applications WHERE id='cbe5ad46-9d1c-4def-8e5c-000000000006')<>'attended' THEN
+    RAISE EXCEPTION 'Attendance was not credited atomically';
+  END IF;
+END $$;
+RESET ROLE;
 ROLLBACK;
